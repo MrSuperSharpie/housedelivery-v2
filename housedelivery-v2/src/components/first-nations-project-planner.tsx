@@ -2082,6 +2082,9 @@ function OpportunityReport({
         : [],
     ),
   );
+  const selectedDesigns = summary.lines.flatMap(({ line, model }) =>
+    line.designVariations.map((variation) => ({ model, variation })),
+  );
   const culturalDesigns = getCulturalDesignReportRecords(state, catalog);
   const servicingReadiness = readiness.find((item) => item.id === "servicing");
   const workforceReadiness = readiness.find(
@@ -2105,15 +2108,16 @@ function OpportunityReport({
       ];
   const missingInformation = readiness.filter((item) => !item.ready).map((item) => item.label);
   const portfolioPages = Array.from(
-    { length: Math.max(1, Math.ceil(summary.lines.length / 8)) },
-    (_, pageIndex) => summary.lines.slice(pageIndex * 8, pageIndex * 8 + 8),
+    { length: Math.max(1, Math.ceil(summary.lines.length / 4)) },
+    (_, pageIndex) => summary.lines.slice(pageIndex * 4, pageIndex * 4 + 4),
   );
-  const designPages = savedDesigns.length
+  const designPages = selectedDesigns.length
     ? Array.from(
-        { length: Math.ceil(savedDesigns.length / 4) },
-        (_, pageIndex) => savedDesigns.slice(pageIndex * 4, pageIndex * 4 + 4),
+        { length: Math.ceil(selectedDesigns.length / 4) },
+        (_, pageIndex) => selectedDesigns.slice(pageIndex * 4, pageIndex * 4 + 4),
       )
-    : [savedDesigns];
+    : [selectedDesigns];
+  const coverModel = summary.lines[0]?.model;
 
   function printReport() {
     const previousTitle = document.title;
@@ -2188,22 +2192,23 @@ function OpportunityReport({
           <figure className="mt-9">
             <div className="relative h-[19rem] overflow-hidden bg-black/8">
               <Image
-                src="/images/opportunity-report/opportunity-report-cover.jpg"
-                alt="Representative House Delivery interior design reference"
+                src={coverModel?.image ?? "/images/opportunity-report/opportunity-report-cover.jpg"}
+                alt={coverModel ? `${coverModel.name} exterior` : "Representative House Delivery interior design reference"}
                 fill
                 unoptimized
+                loading="eager"
                 sizes="100vw"
                 className="object-cover"
               />
             </div>
             <figcaption className="mt-3 flex flex-col gap-1 border-t border-black/16 pt-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
               <span className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/42">
-                Visual reference only / Representative interior design inspiration
+                {coverModel ? `Selected home / ${coverModel.name}` : "Visual reference only / Representative interior design inspiration"}
               </span>
               <span className="max-w-md text-[9px] leading-4 text-black/46 sm:text-right">
-                This image is not a depiction of the selected project homes.
-                Project-specific homes appear in the Working Portfolio and Design
-                Direction sections.
+                {coverModel
+                  ? "Architectural model image. Project-specific adaptations remain subject to review."
+                  : "Project-specific homes appear in the Working Portfolio and Design Direction sections."}
               </span>
             </figcaption>
           </figure>
@@ -2261,8 +2266,8 @@ function OpportunityReport({
                 {pageIndex === 0 ? (
                   <p className="mt-5 max-w-3xl text-sm leading-6 text-black/54">
                     This is the actual working portfolio recorded for the project.
-                    The cover image is visual inspiration only and does not replace
-                    these selected project homes.
+                    The selected model imagery below documents each home in the
+                    working portfolio; project-specific adaptations remain subject to review.
                   </p>
                 ) : null}
               </div>
@@ -2273,6 +2278,17 @@ function OpportunityReport({
                 const homes = line.quantity * model.homesPerSelection;
                 return (
                   <article key={line.id} className="border-t border-black/16 py-5">
+                    <div className="opportunity-portfolio-image relative mb-3 h-32 overflow-hidden bg-black/6">
+                      <Image
+                        src={model.image}
+                        alt={`${model.name} architectural model`}
+                        fill
+                        unoptimized
+                        loading="eager"
+                        sizes="(min-width: 640px) 50vw, 100vw"
+                        className="object-cover"
+                      />
+                    </div>
                     <div className="flex items-start justify-between gap-5">
                       <div>
                         <p className="text-xl font-medium tracking-[-0.035em]">
@@ -2457,11 +2473,12 @@ function OpportunityReport({
                   </h3>
                   {pageIndex === 0 ? (
                     <p className="mt-4 max-w-3xl text-[12px] leading-5 text-black/54">
-                      {savedDesigns.length} completed{" "}
-                      {savedDesigns.length === 1 ? "Design Group" : "Design Groups"}.
-                      The completed Look Book establishes the preliminary design
-                      direction for each Design Group and can move forward following
-                      House Delivery review and the appropriate project authorization.
+                      {selectedDesigns.length} selected{" "}
+                      {selectedDesigns.length === 1 ? "Design Group" : "Design Groups"};{" "}
+                      {savedDesigns.length} completed Look{" "}
+                      {savedDesigns.length === 1 ? "Book" : "Books"}. Model images
+                      show the selected homes. Completed Look Books record any
+                      personalized design direction for later review.
                     </p>
                   ) : null}
                 </div>
@@ -2485,13 +2502,16 @@ function OpportunityReport({
                             alt={culturalImage?.alt ?? `${model.name} exterior`}
                             fill
                             unoptimized
+                            loading="eager"
                             sizes="(min-width: 640px) 50vw, 100vw"
                             className="object-cover"
                           />
                         </div>
                         <div className="p-3">
                           <p className="text-[7px] font-semibold uppercase tracking-[0.15em] text-black/38">
-                            {variation.culturalExteriorInterest
+                            {variation.status !== "complete"
+                              ? "Selected model / Design to configure"
+                              : variation.culturalExteriorInterest
                               ? "Indigenous Inspiration"
                               : "Contemporary"}
                           </p>
@@ -2506,7 +2526,7 @@ function OpportunityReport({
                               ? ` / ${selectionLevels.join(" / ")} selections`
                               : ""}
                           </p>
-                          {variation.lookBookReference ? (
+                          {variation.status === "complete" && variation.lookBookReference ? (
                             <p className="mt-1.5 font-mono text-[7px] uppercase tracking-[0.1em] text-black/38">
                               Look Book / {variation.lookBookReference}
                             </p>
@@ -2545,10 +2565,10 @@ function OpportunityReport({
 
               {isLastDesignPage ? (
                 <p className="mt-3 max-w-4xl border-t border-black/16 pt-3 text-[8px] leading-4 text-black/44">
-                  Factory design-development and virtual walkthrough services are a
-                  separate paid next-stage service and are not included simply by
-                  completing this Opportunity Report. No fee is due unless it is
-                  separately disclosed and authorized.
+                  Optional Design Development is available following project
+                  review. Scope and pricing will be discussed before any work
+                  is authorized. Factory design-development and virtual
+                  walkthrough services remain separate from this report.
                 </p>
               ) : null}
             </section>
@@ -2651,6 +2671,7 @@ function OpportunityReport({
 
         <section
           data-opportunity-report-page
+          data-opportunity-report-section="next"
           className="opportunity-report-page bg-[#e7e3d8] px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
         >
           <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
@@ -2713,14 +2734,21 @@ function OpportunityReport({
             <p className="text-[8px] font-semibold uppercase tracking-[0.19em] text-white/42">
               Next pathway
             </p>
-            <p className="mt-5 max-w-4xl text-[clamp(1.55rem,3vw,2.7rem)] font-medium leading-[1.08] tracking-[-0.04em]">
-              House Delivery Review <span className="text-white/30">→</span> LOU{" "}
-              <span className="text-white/30">→</span> Separate Design Development
-              Authorization <span className="text-white/30">→</span> Factory
-              Virtual Walkthrough &amp; Specification Development{" "}
-              <span className="text-white/30">→</span> Final / Refined Project
-              Pricing <span className="text-white/30">→</span> Definitive Agreement
-            </p>
+            <ol className="mt-5 grid gap-x-5 gap-y-3 sm:grid-cols-2">
+              {[
+                "House Delivery project review",
+                "Letter of Understanding, if agreed",
+                "Optional Design Development, with separate authorization",
+                "Factory walkthrough and specification development, if authorized",
+                "Final or refined project pricing",
+                "Definitive agreement, if agreed",
+              ].map((step, index) => (
+                <li key={step} className="grid grid-cols-[auto_1fr] gap-3 border-t border-white/20 pt-2.5">
+                  <span className="font-mono text-[9px] text-white/45">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="text-[12px] font-medium leading-5 text-white/90">{step}</span>
+                </li>
+              ))}
+            </ol>
             <div className="mt-8 grid gap-5 border-t border-white/14 pt-5 lg:grid-cols-[1fr_auto] lg:items-end">
               <p className="max-w-3xl text-[10px] leading-5 text-white/46">
                 This preliminary report is for early opportunity planning only.
@@ -2800,6 +2828,7 @@ function isAcceptedProjectReviewResponse(
   value: unknown,
 ): value is {
   accepted: true;
+  deliveryConfirmed: true;
   projectStatus?: string;
   submissionId?: string;
   designGroups?: readonly {
@@ -2813,7 +2842,9 @@ function isAcceptedProjectReviewResponse(
     typeof value === "object" &&
     value !== null &&
     "accepted" in value &&
-    value.accepted === true
+    value.accepted === true &&
+    "deliveryConfirmed" in value &&
+    value.deliveryConfirmed === true
   );
 }
 
@@ -2864,15 +2895,15 @@ function SubmittedProjectJourney({
       </section>
 
       <section className="mt-9">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Design Development Authorization / Not authorized</p>
+        <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Optional Design Development</p>
         <p className="mt-3 max-w-3xl text-xs leading-5 text-black/50">
-          One requirement is shown per unique Design Group—not per physical home. This is a future separate authorization, not part of the LOU or this submission.
+          Available following project review. Scope and pricing will be discussed before any work is authorized.
         </p>
         <div className="mt-5 border-t border-black/16">
           {completedDesigns.map(({ model, variation }) => (
             <div key={variation.id} className="grid gap-2 border-b border-black/16 py-4 text-sm sm:grid-cols-[1fr_auto]">
               <p>{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`}<br /><span className="text-xs text-black/44">{variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} / One design-development package</span></p>
-              <p className="text-black/52">Fee: To be configured<br /><span className="text-xs">Status: Not authorized</span>{variation.lookBookConfigurationId ? <><br /><Link href={`/lookbook/${variation.lookBookConfigurationId}`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">View Look Book</Link>{" / "}<Link href={`/lookbook/${variation.lookBookConfigurationId}/pdf?disposition=attachment`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">PDF</Link></> : null}</p>
+              {variation.lookBookConfigurationId ? <p className="text-black/52"><Link href={`/lookbook/${variation.lookBookConfigurationId}`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">View Look Book</Link>{" / "}<Link href={`/lookbook/${variation.lookBookConfigurationId}/pdf?disposition=attachment`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">PDF</Link></p> : null}
             </div>
           ))}
         </div>
@@ -3006,7 +3037,9 @@ function ProjectReviewStep({
         !response.ok ||
         !isAcceptedProjectReviewResponse(result) ||
         (state.audience === "first-nations" &&
-          result.designGroups?.length !== completedDesigns.length)
+          (result.projectStatus !== "submitted-for-review" ||
+            !result.submissionId ||
+            result.designGroups?.length !== completedDesigns.length))
       ) {
         throw new Error("Project review delivery failed.");
       }

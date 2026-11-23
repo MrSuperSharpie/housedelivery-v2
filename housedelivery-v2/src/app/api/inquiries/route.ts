@@ -655,6 +655,7 @@ export async function POST(request: Request) {
 
   return jsonResponse({
     accepted: true,
+    deliveryConfirmed: true,
     ...(propertyCustomerEmail
       ? { propertySnapshot: propertyCustomerEmail.snapshot }
       : {}),

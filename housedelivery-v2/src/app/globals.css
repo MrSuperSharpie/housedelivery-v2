@@ -710,6 +710,10 @@ main[data-home-detail-presentation="editorial"] .home-story-story :is(a, button)
     display: none !important;
   }
 
+  body:has([data-planner-report]) [data-concierge] {
+    display: none !important;
+  }
+
   main > .planner-shell,
   main > .planner-shell > div,
   [data-planner-report],
@@ -1063,10 +1067,43 @@ main[data-home-detail-presentation="editorial"] .home-story-story :is(a, button)
     padding: 14mm !important;
     break-after: page;
     page-break-after: always;
-    break-inside: avoid-page;
-    page-break-inside: avoid;
+    overflow-wrap: anywhere;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  [data-opportunity-report-polished] > [data-opportunity-report-page] > .grid:first-child {
+    grid-template-columns: 0.36fr 1fr !important;
+    gap: 8mm !important;
+  }
+
+  [data-opportunity-report-polished] .opportunity-portfolio-image {
+    height: 33mm !important;
+  }
+
+  [data-opportunity-report-section="next"] > .mt-10 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 5mm !important;
+    margin-top: 7mm !important;
+  }
+
+  [data-opportunity-report-section="next"] > .mt-12 {
+    margin-top: 7mm !important;
+  }
+
+  [data-opportunity-report-section="next"] ul {
+    margin-top: 3mm !important;
+  }
+
+  [data-opportunity-report-section="next"] ul > li + li {
+    margin-top: 2mm !important;
+  }
+
+  [data-opportunity-report-polished] article,
+  [data-opportunity-report-polished] figure,
+  [data-opportunity-report-polished] li {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 
   [data-opportunity-report-polished] > [data-opportunity-report-page]:last-child {
