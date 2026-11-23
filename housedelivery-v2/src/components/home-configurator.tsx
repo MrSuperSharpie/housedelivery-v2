@@ -1012,6 +1012,20 @@ export function HomeConfigurator({
     ? plannerConfigurationOrientation
     : configurationOrientation;
 
+  useEffect(() => {
+    const scrollToStudioStart = () => {
+      if (window.location.hash !== "#home-inclusions" && window.location.hash !== "#design-studio-start") return;
+      document.getElementById("design-studio-start")?.scrollIntoView({
+        block: "start",
+        behavior: "instant",
+      });
+    };
+
+    scrollToStudioStart();
+    window.addEventListener("hashchange", scrollToStudioStart);
+    return () => window.removeEventListener("hashchange", scrollToStudioStart);
+  }, []);
+
   return (
     <div
       id="home-configurator"
@@ -1046,7 +1060,7 @@ export function HomeConfigurator({
           </div>
 
           {isDuplex ? (
-            <div data-duplex-tiers className="mb-12 border-t border-white/15 pt-7">
+            <div id="design-studio-start" data-duplex-tiers className="mb-12 scroll-mt-36 border-t border-white/15 pt-7">
               <p className="max-w-3xl text-sm leading-7 text-white/60">Choose an interior tier independently for each residence, then confirm six interior chapters per residence, one shared exterior and one shared windows and patio doors package. Changing a residence’s tier clears only its incompatible choices.</p>
               <div className="mt-6 grid gap-6 sm:grid-cols-2">
                 {(["a", "b"] as const).map((residence) => (
@@ -1063,7 +1077,7 @@ export function HomeConfigurator({
             </div>
           ) : null}
 
-          <div className="grid gap-12 border-t border-white/15 pt-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end lg:gap-20">
+          <div id={isDuplex ? undefined : "design-studio-start"} className="scroll-mt-40 grid gap-12 border-t border-white/15 pt-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end lg:gap-20">
             <div>
               <p
                 className="eyebrow"

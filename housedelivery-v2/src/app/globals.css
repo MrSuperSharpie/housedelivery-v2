@@ -23,6 +23,11 @@ html {
   background: var(--background);
 }
 
+html:has(#home-inclusions:target),
+html:has(#design-studio-start:target) {
+  scroll-behavior: auto;
+}
+
 html:has([data-inclusions-library]) {
   scroll-behavior: auto;
 }
