@@ -10,6 +10,7 @@ import {
 } from "@/components/design-studio-image-note";
 import { HomeConfiguratorJourney } from "@/components/home-configurator-journey";
 import { LookBookCompletionActions } from "@/components/lookbook-completion-actions";
+import { useLookBookPrint } from "@/components/use-lookbook-print";
 import {
   coastalDesignDirectionLabel,
   coastalInfluenceNotice,
@@ -381,9 +382,11 @@ function HouseDeliveryValueSection({
 function SaveLookBookButton({
   placement,
   onSave,
+  isPreparing,
 }: {
   placement: "top" | "completion";
-  onSave: () => void;
+  onSave: () => Promise<boolean>;
+  isPreparing: boolean;
 }) {
   const isCompletionControl = placement === "completion";
 
@@ -391,7 +394,9 @@ function SaveLookBookButton({
     <button
       type="button"
       data-save-look-book={placement}
-      onClick={onSave}
+      onClick={() => void onSave()}
+      disabled={isPreparing}
+      aria-busy={isPreparing}
       className={
         isCompletionControl
           ? "inline-flex min-h-14 items-center justify-center gap-3 border border-white/44 px-6 text-[9px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
@@ -399,7 +404,7 @@ function SaveLookBookButton({
       }
     >
       <Printer aria-hidden="true" className="size-4" strokeWidth={1.5} />
-      Save / Print PDF
+      {isPreparing ? "Preparing PDF…" : "Save / Print PDF"}
     </button>
   );
 }
@@ -1195,6 +1200,7 @@ export function HomeLookBook({
   savedView = false,
   printMode = false,
 }: HomeLookBookProps) {
+  const { printLookBook, isPreparingPrint, printError } = useLookBookPrint();
   const requiredCategories = getHomeConfiguratorJourneyCategories(definition);
   const isReady = requiredCategories.every((category) =>
     isCategoryComplete(category, configuration),
@@ -1246,10 +1252,6 @@ export function HomeLookBook({
     readOnly,
     printMode,
   };
-  const saveLookBook = () => {
-    window.print();
-  };
-
   return (
     <section
       id="home-look-book"
@@ -1294,7 +1296,8 @@ export function HomeLookBook({
                 </p>
               </div>
               <div className="flex flex-col gap-3 sm:items-end">
-                <SaveLookBookButton placement="top" onSave={saveLookBook} />
+                <SaveLookBookButton placement="top" onSave={printLookBook} isPreparing={isPreparingPrint} />
+                {printError ? <p role="alert" className="text-xs text-black/70">{printError}</p> : null}
               <button
                 type="button"
                 onClick={() => plannerContext.onSaveAndReturn()}
@@ -1430,7 +1433,8 @@ export function HomeLookBook({
                   </button>
                 )}
                 <div className="grid gap-3">
-                  <SaveLookBookButton placement="completion" onSave={saveLookBook} />
+                  <SaveLookBookButton placement="completion" onSave={printLookBook} isPreparing={isPreparingPrint} />
+                  {printError ? <p role="alert" className="text-xs text-white/80">{printError}</p> : null}
                   <button
                     type="button"
                     onClick={() => plannerContext.onSaveAndReturn()}

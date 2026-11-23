@@ -29,6 +29,7 @@ import {
   trackLookBookEvent,
 } from "@/lib/lookbook/analytics";
 import { getFirstTouchAttribution } from "@/lib/lookbook/attribution";
+import { useLookBookPrint } from "@/components/use-lookbook-print";
 import { billOfMaterialsCopy, walkthroughQualification } from "@/data/project-next-steps";
 import { lookBookContactRequestText, lookBookPrivacyText } from "@/lib/lookbook/consent";
 import type { LookBookAttribution } from "@/lib/lookbook/types";
@@ -120,6 +121,7 @@ export function LookBookCompletionActions({
     getFirstTouchAttribution(),
   );
   const submittedRef = useRef(false);
+  const { printLookBook, isPreparingPrint, printError } = useLookBookPrint();
   const eventBase = {
     home_slug: definition.homeId,
     home_name: definition.homeName,
@@ -135,7 +137,7 @@ export function LookBookCompletionActions({
       ? requestAnimationFrame(() => setActiveForm("property"))
       : undefined;
     const printTimer = parameters.get("download") === "1"
-      ? window.setTimeout(() => window.print(), 400)
+      ? window.setTimeout(() => void printLookBook(), 400)
       : undefined;
     return () => { if (reviewFrame !== undefined) cancelAnimationFrame(reviewFrame); window.clearTimeout(printTimer); };
     // The saved-view event should only fire once per mounted page.
@@ -153,8 +155,9 @@ export function LookBookCompletionActions({
   }, [activeForm]);
 
   function downloadLookBook() {
-    trackLookBookEvent("lookbook_downloaded", eventBase);
-    window.print();
+    void printLookBook().then((printed) => {
+      if (printed) trackLookBookEvent("lookbook_downloaded", eventBase);
+    });
   }
 
   function openEmailForm() {
@@ -420,11 +423,14 @@ export function LookBookCompletionActions({
               <button
                 type="button"
                 onClick={downloadLookBook}
+                disabled={isPreparingPrint}
+                aria-busy={isPreparingPrint}
                 className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
               >
-                <span>Download PDF</span>
+                <span>{isPreparingPrint ? "Preparing PDF…" : "Download PDF"}</span>
                 <Download className="size-4" aria-hidden="true" />
               </button>
+              {printError ? <p role="alert" className="text-sm text-white/80">{printError}</p> : null}
             </div>
           ) : !savedView ? (
             <div className="mt-8 max-w-3xl">
@@ -630,11 +636,14 @@ export function LookBookCompletionActions({
             <button
               type="button"
               onClick={downloadLookBook}
+              disabled={isPreparingPrint}
+              aria-busy={isPreparingPrint}
               className={`${savedView ? "bg-white text-black hover:bg-white/84" : "border border-white/44 text-white hover:bg-white hover:text-black"} flex min-h-14 items-center justify-between gap-4 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
             >
-              <span>Download My Look Book</span>
+              <span>{isPreparingPrint ? "Preparing PDF…" : "Download My Look Book"}</span>
               <Download className="size-4 shrink-0" aria-hidden="true" />
             </button>
+            {printError ? <p role="alert" className="text-sm text-white/80">{printError}</p> : null}
             <button
               type="button"
               onClick={openPropertyFormFromClosing}
