@@ -9,6 +9,41 @@ export const homePricing = {
   signature: { label: "Signature", rate: 300 },
 } as const;
 
+export function getConfirmedHomeFinishLevels(
+  definition: HomeConfiguratorDefinition,
+  configuration: HomeConfiguration,
+): readonly HomeInclusionLevel[] {
+  const levels = new Set<HomeInclusionLevel>();
+  for (const category of definition.categories) {
+    if (category.kind === "coordinated") continue;
+    if (category.kind === "flooring") {
+      for (const zone of category.zones) {
+        const selected = configuration.flooringSelections[zone.id];
+        if (selected?.status !== "confirmed") continue;
+        const option = zone.options.find((item) => item.id === selected.optionId);
+        if (option && !option.shared) levels.add(option.level);
+      }
+    } else {
+      const selected = configuration.inclusionSelections[category.id];
+      if (selected?.status !== "confirmed") continue;
+      const option = category.options.find((item) => item.id === selected.optionId);
+      if (option && !option.shared) levels.add(option.level);
+    }
+  }
+  return [...levels];
+}
+
+export function getHomeConfigurationFinishLevel(
+  definition: HomeConfiguratorDefinition,
+  configuration: HomeConfiguration,
+): HomeInclusionLevel | undefined {
+  const levels = getConfirmedHomeFinishLevels(definition, configuration);
+  if (levels.length > 1) return undefined;
+  const saved = configuration.finishLevel;
+  if (saved && levels[0] && saved !== levels[0]) return undefined;
+  return saved ?? levels[0];
+}
+
 export function getHomeTierDefinition(
   definition: HomeConfiguratorDefinition,
   tier: HomeInclusionLevel,

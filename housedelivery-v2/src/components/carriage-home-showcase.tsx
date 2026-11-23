@@ -75,6 +75,10 @@ export function CarriageHomeShowcase() {
         result && typeof result === "object" && !Array.isArray(result)
           ? (result as { accepted?: unknown }).accepted
           : undefined;
+      const deliveryConfirmed =
+        result && typeof result === "object" && !Array.isArray(result)
+          ? (result as { deliveryConfirmed?: unknown }).deliveryConfirmed
+          : undefined;
       const propertySnapshot =
         result && typeof result === "object" && !Array.isArray(result)
           ? (result as { propertySnapshot?: unknown }).propertySnapshot
@@ -82,6 +86,7 @@ export function CarriageHomeShowcase() {
       if (
         !response.ok ||
         accepted !== true ||
+        deliveryConfirmed !== true ||
         !isPublicPropertySnapshot(propertySnapshot)
       ) {
         throw new Error("Property fit check delivery failed.");

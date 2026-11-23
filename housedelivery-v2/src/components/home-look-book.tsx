@@ -34,6 +34,7 @@ import {
   type HomeConfiguration,
   type HomeConfiguratorDefinition,
 } from "@/data/home-configurator";
+import { getHomeConfigurationFinishLevel, homePricing } from "@/data/home-pricing";
 
 import { projectNextStepDescription, projectInvitationCopy, walkthroughQualification } from "@/data/project-next-steps";
 import { lookBookProjectReviewHref } from "@/lib/lookbook/project-review";
@@ -112,8 +113,8 @@ function CoastalLookBookSummary({
             </div>
             <p className="max-w-xl text-sm leading-7 text-black/56 lg:justify-self-end">
               Indigenous Inspiration is the selected exterior direction for
-              {homeName}. The Premium and Signature interior selections remain
-              as shown in the following pages.
+              {homeName}. The selected interior finishes remain as shown in
+              the following pages.
             </p>
           </div>
         </header>
@@ -1233,6 +1234,9 @@ export function HomeLookBook({
       ? getCulturalDesignImage(definition.homeId)
       : undefined;
   const coverImage = projectCulturalImage ?? lookBook.home.heroImage;
+  const finishLevel = definition.homeId === "salt-spring"
+    ? undefined
+    : getHomeConfigurationFinishLevel(definition, configuration);
   const context: EditorialContext = {
     definition,
     configuration,
@@ -1254,6 +1258,7 @@ export function HomeLookBook({
       data-look-book-ready="true"
       data-look-book-expected-pages={selectionSections.length + 5 + (projectCulturalImage ? 1 : 0)}
       data-look-book-personalized="true"
+      data-look-book-finish-level={finishLevel}
       data-review-status={configuration.reviewStatus}
       className="scroll-mt-20 overflow-x-clip bg-[#e7e3d8] text-[#111216] outline-none"
     >
@@ -1333,6 +1338,11 @@ export function HomeLookBook({
           </div>
           <div>
             <p className="text-[9px] font-semibold uppercase tracking-[0.23em] text-white/68">{lookBook.home.residenceLabel}</p>
+            {finishLevel ? (
+              <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.18em] text-white/72">
+                {homePricing[finishLevel].label} finish collection
+              </p>
+            ) : null}
             {projectCulturalImage ? (
               <p
                 data-look-book-exterior-direction="indigenous-inspiration"

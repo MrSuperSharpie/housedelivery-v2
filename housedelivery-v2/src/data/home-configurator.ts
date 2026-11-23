@@ -98,6 +98,7 @@ export type HomeSelection = {
 export type HomeConfiguration = {
   schemaVersion: number;
   homeId: string;
+  finishLevel?: HomeInclusionLevel;
   inclusionSelections: Partial<Record<string, HomeSelection>>;
   flooringSelections: Partial<Record<string, HomeSelection>>;
   reviewStatus: "draft" | "ready-for-review";
@@ -118,8 +119,8 @@ export type ResolvedFlooringSelection = {
 
 export function getHomeInclusionLevelLabel(level: HomeInclusionLevel) {
   return level === "premium"
-    ? "Premium — Included"
-    : "Signature — Upgrade";
+    ? "Premium finish collection"
+    : "Signature finish collection";
 }
 
 export function hasDesignBoardImages(

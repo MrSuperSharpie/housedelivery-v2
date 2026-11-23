@@ -5,6 +5,7 @@ import {
   type HomeConfiguration,
   type HomeConfiguratorDefinition,
 } from "@/data/home-configurator";
+import { getConfirmedHomeFinishLevels } from "@/data/home-pricing";
 import { createLookBookReference } from "@/data/home-look-book";
 import { getHomeConfiguratorRegistration } from "@/data/home-configurators";
 import {
@@ -248,10 +249,44 @@ function resolveConfiguration(
     flooringSelections,
     reviewStatus: "ready-for-review",
     lookBookPersonalization: null,
+    ...(value.finishLevel === "premium" || value.finishLevel === "signature"
+      ? { finishLevel: value.finishLevel }
+      : {}),
     ...(typeof value.culturalExteriorInterest === "boolean"
       ? { culturalExteriorInterest: value.culturalExteriorInterest }
       : {}),
   };
+
+  if (value.finishLevel !== undefined && value.finishLevel !== "premium" && value.finishLevel !== "signature") {
+    throw new LookBookValidationError("Select a valid finish collection.");
+  }
+  if (definition.homeId === "salt-spring") {
+    for (const residence of ["a", "b"] as const) {
+      const levels = new Set(
+        definition.categories.flatMap((category) => {
+          if (category.kind !== "room-look" || category.residence !== residence) return [];
+          const selection = inclusionSelections[category.id];
+          const option = category.options.find((item) => item.id === selection?.optionId);
+          return option && !option.shared ? [option.level] : [];
+        }),
+      );
+      if (levels.size > 1) {
+        throw new LookBookValidationError(
+          `Residence ${residence.toUpperCase()} must use one finish collection across its interior chapters.`,
+        );
+      }
+    }
+  } else {
+    const confirmedLevels = getConfirmedHomeFinishLevels(definition, configuration);
+    if (
+      confirmedLevels.length > 1 ||
+      (configuration.finishLevel && confirmedLevels[0] !== configuration.finishLevel)
+    ) {
+      throw new LookBookValidationError(
+        "Premium and Signature finishes must be saved as separate home designs.",
+      );
+    }
+  }
 
   return { configuration, selections };
 }

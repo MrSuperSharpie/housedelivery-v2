@@ -36,7 +36,13 @@ import {
   indigenousArtworkCostNotice,
   indigenousIllustrativeNotice,
 } from "@/data/first-nations-cultural-design";
-import { applyHomeTier, getHomeTierDefinition, homePricing } from "@/data/home-pricing";
+import {
+  applyHomeTier,
+  getConfirmedHomeFinishLevels,
+  getHomeConfigurationFinishLevel,
+  getHomeTierDefinition,
+  homePricing,
+} from "@/data/home-pricing";
 import { getDuplexTierDefinition, getSavedDuplexTiers, type DuplexTiers } from "@/data/duplex-home-pricing";
 import {
   createLookBookReference,
@@ -68,6 +74,47 @@ type HomeImagePreviewTarget = {
   zoneId?: string;
   returnFocusId: string;
 };
+
+type FinishLevelDrafts = Partial<Record<HomeInclusionLevel, HomeConfiguration>>;
+
+function standaloneConfigurationKey(homeId: string) {
+  return `house-delivery:design-studio:v1:${homeId}`;
+}
+
+function isSavedConfiguration(
+  value: unknown,
+  definition: HomeConfiguratorDefinition,
+): value is HomeConfiguration {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const candidate = value as Partial<HomeConfiguration>;
+  return candidate.homeId === definition.homeId &&
+    candidate.schemaVersion === definition.configurationVersion &&
+    Boolean(candidate.inclusionSelections) &&
+    typeof candidate.inclusionSelections === "object" &&
+    Boolean(candidate.flooringSelections) &&
+    typeof candidate.flooringSelections === "object";
+}
+
+function readFinishLevelDrafts(
+  value: string | null,
+  definition: HomeConfiguratorDefinition,
+): FinishLevelDrafts {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const record = parsed as Record<string, unknown>;
+    return Object.fromEntries(
+      (["premium", "signature"] as const).flatMap((tier) =>
+        isSavedConfiguration(record[tier], definition)
+          ? [[tier, record[tier]] as const]
+          : [],
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
 
 function getCategoryImagePreviewTarget(
   category: HomeInclusionCategoryData,
@@ -280,7 +327,9 @@ export function HomeConfigurator({
   inclusionTier,
   residenceBTier = "premium",
 }: HomeConfiguratorProps) {
-  const selectedTier = inclusionTier;
+  const [selectedTier, setSelectedTier] = useState<HomeInclusionLevel | undefined>(inclusionTier);
+  const [finishLevelDrafts, setFinishLevelDrafts] = useState<FinishLevelDrafts>({});
+  const [mixedSavedDesign, setMixedSavedDesign] = useState(false);
   const isDuplex = originalDefinition.homeId === "salt-spring";
   const [duplexTiers, setDuplexTiers] = useState<DuplexTiers>({ a: inclusionTier ?? "premium", b: residenceBTier });
   const definition = useMemo(
@@ -291,7 +340,9 @@ export function HomeConfigurator({
     directSourceImages || hasDesignBoardImages(definition);
   const [configuration, setConfiguration] = useState<HomeConfiguration>(() => {
     const initial = createDefaultHomeConfiguration(originalDefinition);
-    return selectedTier || isDuplex ? applyHomeTier(definition, initial) : initial;
+    return selectedTier && !isDuplex
+      ? { ...applyHomeTier(definition, initial), finishLevel: selectedTier }
+      : isDuplex ? applyHomeTier(definition, initial) : initial;
   });
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(
     () => getHomeConfiguratorJourneyCategories(definition)[0]?.id ?? null,
@@ -338,33 +389,69 @@ export function HomeConfigurator({
     closeImagePreview();
   }
 
+  function changeFinishLevel(tier: HomeInclusionLevel) {
+    if (isDuplex || tier === selectedTier) return;
+    const drafts: FinishLevelDrafts = { ...finishLevelDrafts };
+    if (selectedTier) {
+      drafts[selectedTier] = configuration;
+    } else {
+      drafts.premium = drafts.premium ?? applyHomeTier(getHomeTierDefinition(originalDefinition, "premium"), configuration);
+      drafts.signature = drafts.signature ?? applyHomeTier(getHomeTierDefinition(originalDefinition, "signature"), configuration);
+    }
+    const nextDefinition = getHomeTierDefinition(originalDefinition, tier);
+    const next = {
+      ...applyHomeTier(nextDefinition, drafts[tier] ?? configuration),
+      finishLevel: tier,
+    };
+    drafts[tier] = next;
+    setFinishLevelDrafts(drafts);
+    setSelectedTier(tier);
+    setConfiguration(next);
+    setActiveCategoryId(getHomeConfiguratorJourneyCategories(nextDefinition).find((category) => !isCategoryComplete(category, next))?.id ?? null);
+    setActiveFlooringZoneId(null);
+    closeImagePreview();
+
+    const storageKey = plannerSession
+      ? getPlannerConfigurationKey(plannerSession)
+      : standaloneConfigurationKey(originalDefinition.homeId);
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+      window.localStorage.setItem(`${storageKey}:finish-drafts`, JSON.stringify(drafts));
+    } catch {
+      // The current design still works when browser storage is unavailable.
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("inclusionTier", tier);
+    url.searchParams.delete("solaceTier");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
   useEffect(() => {
     let active = true;
     window.queueMicrotask(() => {
       if (!active) return;
       try {
-        const session = readPlannerDesignSession(window.location.search);
-        if (!session || session.modelId !== `custom:${originalDefinition.homeId}`) {
-          setPlannerConfigurationHydrated(true);
-          return;
-        }
-
-        setPlannerSession(session);
-        const saved = window.localStorage.getItem(
-          getPlannerConfigurationKey(session),
+        const candidate = readPlannerDesignSession(window.location.search);
+        const session = candidate?.modelId === `custom:${originalDefinition.homeId}` ? candidate : undefined;
+        if (session) setPlannerSession(session);
+        const storageKey = session
+          ? getPlannerConfigurationKey(session)
+          : standaloneConfigurationKey(originalDefinition.homeId);
+        const saved = window.localStorage.getItem(storageKey);
+        const drafts = readFinishLevelDrafts(
+          window.localStorage.getItem(`${storageKey}:finish-drafts`),
+          originalDefinition,
         );
         if (saved) {
-          const restored = JSON.parse(saved) as HomeConfiguration & {
+          const restored: unknown = JSON.parse(saved);
+          if (isSavedConfiguration(restored, originalDefinition)) {
+            const savedConfiguration = restored as HomeConfiguration & {
             culturalDesignDirection?: { choice?: string };
-          };
-          if (
-            restored.homeId === originalDefinition.homeId &&
-            restored.schemaVersion === originalDefinition.configurationVersion
-          ) {
-            const { culturalDesignDirection, ...currentConfiguration } = restored;
+            };
+            const { culturalDesignDirection, ...currentConfiguration } = savedConfiguration;
             const culturalExteriorInterest =
-              session.culturalExteriorInterest ??
-              restored.culturalExteriorInterest ??
+              session?.culturalExteriorInterest ??
+              savedConfiguration.culturalExteriorInterest ??
               (culturalDesignDirection
                 ? culturalDesignDirection.choice === "explore"
                 : undefined);
@@ -375,20 +462,44 @@ export function HomeConfigurator({
                 : {}),
             };
             if (isDuplex) {
-              const restoredTiers = getSavedDuplexTiers(originalDefinition, restoredConfiguration, { a: selectedTier ?? "premium", b: residenceBTier });
+              const restoredTiers = getSavedDuplexTiers(originalDefinition, restoredConfiguration, { a: inclusionTier ?? "premium", b: residenceBTier });
               setDuplexTiers(restoredTiers);
               setConfiguration(applyHomeTier(getDuplexTierDefinition(originalDefinition, restoredTiers), restoredConfiguration));
             } else {
-              setConfiguration(selectedTier
-                ? applyHomeTier(getHomeTierDefinition(originalDefinition, selectedTier), restoredConfiguration)
+              const savedTier = getHomeConfigurationFinishLevel(originalDefinition, restoredConfiguration);
+              const mixed = getConfirmedHomeFinishLevels(originalDefinition, restoredConfiguration).length > 1;
+              setMixedSavedDesign(mixed);
+              if (savedTier) drafts[savedTier] = restoredConfiguration;
+              if (mixed) {
+                drafts.premium = drafts.premium ?? applyHomeTier(getHomeTierDefinition(originalDefinition, "premium"), restoredConfiguration);
+                drafts.signature = drafts.signature ?? applyHomeTier(getHomeTierDefinition(originalDefinition, "signature"), restoredConfiguration);
+              }
+              const tier = inclusionTier ?? savedTier;
+              setFinishLevelDrafts(drafts);
+              setSelectedTier(tier);
+              setConfiguration(tier
+                ? {
+                    ...applyHomeTier(getHomeTierDefinition(originalDefinition, tier), drafts[tier] ?? restoredConfiguration),
+                    finishLevel: tier,
+                    ...(culturalExteriorInterest !== undefined ? { culturalExteriorInterest } : {}),
+                  }
                 : restoredConfiguration);
             }
           }
-        } else if (session.culturalExteriorInterest !== undefined) {
+        } else if (session?.culturalExteriorInterest !== undefined) {
+          setFinishLevelDrafts(drafts);
           setConfiguration((current) => ({
-            ...current,
+            ...(inclusionTier && drafts[inclusionTier]
+              ? applyHomeTier(getHomeTierDefinition(originalDefinition, inclusionTier), drafts[inclusionTier])
+              : current),
+            ...(inclusionTier ? { finishLevel: inclusionTier } : {}),
             culturalExteriorInterest: session.culturalExteriorInterest,
           }));
+        } else {
+          setFinishLevelDrafts(drafts);
+          if (inclusionTier && drafts[inclusionTier]) {
+            setConfiguration({ ...applyHomeTier(getHomeTierDefinition(originalDefinition, inclusionTier), drafts[inclusionTier]), finishLevel: inclusionTier });
+          }
         }
       } catch {
         // A malformed or unavailable local design should not block Design My Home.
@@ -399,7 +510,7 @@ export function HomeConfigurator({
     return () => {
       active = false;
     };
-  }, [originalDefinition, isDuplex, selectedTier, residenceBTier]);
+  }, [originalDefinition, isDuplex, inclusionTier, residenceBTier]);
 
   useEffect(() => {
     const captured = captureFirstTouchAttribution();
@@ -414,16 +525,23 @@ export function HomeConfigurator({
   }, []);
 
   useEffect(() => {
-    if (!plannerSession || !plannerConfigurationHydrated) return;
+    if (!plannerConfigurationHydrated) return;
     try {
+      const storageKey = plannerSession
+        ? getPlannerConfigurationKey(plannerSession)
+        : standaloneConfigurationKey(originalDefinition.homeId);
       window.localStorage.setItem(
-        getPlannerConfigurationKey(plannerSession),
+        storageKey,
         JSON.stringify(configuration),
+      );
+      window.localStorage.setItem(
+        `${storageKey}:finish-drafts`,
+        JSON.stringify(selectedTier ? { ...finishLevelDrafts, [selectedTier]: configuration } : finishLevelDrafts),
       );
     } catch {
       // Design My Home remains usable when local storage is unavailable.
     }
-  }, [configuration, plannerConfigurationHydrated, plannerSession]);
+  }, [configuration, finishLevelDrafts, originalDefinition.homeId, plannerConfigurationHydrated, plannerSession, selectedTier]);
   const requiredCategories = getHomeConfiguratorJourneyCategories(definition);
   const displayedCategories = [
     ...requiredCategories,
@@ -899,6 +1017,7 @@ export function HomeConfigurator({
       id="home-configurator"
       data-home-configuration={definition.homeId}
       data-home-configuration-version={configuration.schemaVersion}
+      data-selected-finish-level={selectedTier}
       data-review-status={configuration.reviewStatus}
       data-planner-design-group={plannerSession?.variationId}
       data-planner-project-id={plannerSession?.projectId}
@@ -976,7 +1095,7 @@ export function HomeConfigurator({
                 kitchen, then move through the major spaces and finishes that
                 define your {definition.homeName}. {isDuplex ? "Each residence shows four options from its own interior tier." : selectedTier
                   ? `Your ${homePricing[selectedTier].label} selection shows only ${homePricing[selectedTier].label} options.`
-                  : "Begin with the Premium baseline and selectively choose Signature upgrades."}
+                  : "Choose Premium or Signature to view the matching finish options."}
               </p>
               <div data-design-studio-introduction-note className="mt-6 border-t border-white/12 pt-5">
                 <DesignStudioImageNote className="text-white/75" />
@@ -986,6 +1105,44 @@ export function HomeConfigurator({
               </div>
             </div>
           </div>
+
+          {!isDuplex ? (
+            <div data-finish-level-selector className="mt-12 border-y border-white/18 py-7">
+              <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+                <div>
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/50">Finish collection</p>
+                  <h3 className="mt-3 text-2xl font-medium tracking-[-0.04em] text-white">Choose Premium or Signature</h3>
+                  <p className="mt-3 max-w-xl text-xs leading-6 text-white/55">
+                    Each collection shows its own finishes across all eight design chapters. Choices for each level are kept separately if you change your selection.
+                  </p>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(["premium", "signature"] as const).map((tier) => (
+                    <button
+                      key={tier}
+                      type="button"
+                      data-select-finish-level={tier}
+                      aria-pressed={selectedTier === tier}
+                      onClick={() => changeFinishLevel(tier)}
+                      className={`min-h-14 border px-5 text-left text-sm font-medium transition-colors ${selectedTier === tier ? "border-white bg-white text-black" : "border-white/30 text-white hover:border-white"}`}
+                    >
+                      {homePricing[tier].label} finish collection
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {mixedSavedDesign ? (
+                <p className="mt-5 text-xs leading-5 text-white/60">
+                  This earlier design includes choices from both finish levels. Its selections are retained in separate Premium and Signature drafts while you choose one collection to continue.
+                </p>
+              ) : null}
+              {selectedTier ? (
+                <p className="mt-5 text-xs leading-5 text-white/60">
+                  Showing {homePricing[selectedTier].label} finishes. Other collection choices are not included in this selection or its starting package price.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           <ol
             aria-label={`How to design your ${definition.homeName}`}
@@ -1029,7 +1186,7 @@ export function HomeConfigurator({
               : `All ${completedCount} required chapters complete. Review My ${definition.residenceLabel}.`}
           </p>
 
-          <div className="mt-16 grid items-start gap-8 lg:mt-24 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_18rem] xl:gap-6 2xl:grid-cols-[18rem_minmax(0,1fr)_20rem] 2xl:gap-8">
+          {isDuplex || selectedTier ? <div className="mt-16 grid items-start gap-8 lg:mt-24 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_18rem] xl:gap-6 2xl:grid-cols-[18rem_minmax(0,1fr)_20rem] 2xl:gap-8">
             <div className="lg:sticky lg:top-24">
               <HomeConfigurationProgress
                 definition={definition}
@@ -1161,11 +1318,11 @@ export function HomeConfigurator({
                 directSourceImages={useDirectSourceImages}
               />
             </div>
-          </div>
+          </div> : null}
         </div>
       </section>
 
-      <HomeLookBook
+      {isDuplex || selectedTier ? <HomeLookBook
         definition={definition}
         configuration={configuration}
         onCreateLookBook={createLookBook}
@@ -1196,7 +1353,7 @@ export function HomeConfigurator({
             : undefined
         }
         directSourceImages={useDirectSourceImages}
-      />
+      /> : null}
 
       {imagePreview && imagePreviewTarget ? (
         <HomeImagePreview

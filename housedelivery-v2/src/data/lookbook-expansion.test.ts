@@ -64,7 +64,7 @@ test("all 17 standard homes show exactly two original plus two new choices per t
   }
 });
 
-test("all original saved combinations still validate, including Profile's third wardrobe choices and mixed tiers", () => {
+test("all original option IDs remain available while new mixed-tier Look Books are rejected", () => {
   for (const original of baseline) {
     const current = getHomeConfiguratorDefinition(original.homeId)!;
     for (const slot of [0, 1, 2, 3, 4, 5]) {
@@ -79,9 +79,22 @@ test("all original saved combinations still validate, including Profile's third 
       const glazing = current.categories.find((category) => category.id === "windows-patio-doors");
       assert.ok(glazing?.kind === "room-look");
       configuration.inclusionSelections[glazing.id] = { optionId: glazing.options[slot % glazing.options.length].id, status: "confirmed" };
-      const parsed = parseCompletedLookBook(original.homeId, configuration);
-      assert.equal(parsed.selections.length, 8);
-      assert.ok(expected.every((id) => parsed.selections.some((selection) => selection.optionId === id)));
+      assert.ok(expected.every((id) => current.categories.some((category) =>
+        category.kind === "room-look" && category.options.some((option) => option.id === id),
+      )));
+      const levels = new Set(getRequiredCategories(current).flatMap((category) => {
+        if (category.kind !== "room-look") return [];
+        const selected = configuration.inclusionSelections[category.id];
+        const option = category.options.find((item) => item.id === selected?.optionId);
+        return option && !option.shared ? [option.level] : [];
+      }));
+      if (levels.size > 1) {
+        assert.throws(() => parseCompletedLookBook(original.homeId, configuration), /separate home designs/);
+      } else {
+        const parsed = parseCompletedLookBook(original.homeId, configuration);
+        assert.equal(parsed.selections.length, 8);
+        assert.ok(expected.every((id) => parsed.selections.some((selection) => selection.optionId === id)));
+      }
     }
   }
 });

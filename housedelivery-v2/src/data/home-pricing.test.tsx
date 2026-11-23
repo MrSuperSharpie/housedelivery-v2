@@ -11,6 +11,25 @@ import { parseCompletedLookBook } from "@/lib/lookbook/domain";
 
 const solace = getHomeConfiguratorDefinition("solace")!;
 
+test("Mayne requires a finish collection and keeps all eight chapters within the chosen tier", () => {
+  const mayne = getHomeConfiguratorDefinition("mayne")!;
+  const entrance = renderToStaticMarkup(<HomeConfigurator definition={mayne} />);
+  assert.match(entrance, /data-finish-level-selector/);
+  assert.match(entrance, /data-select-finish-level="premium"/);
+  assert.match(entrance, /data-select-finish-level="signature"/);
+  assert.doesNotMatch(entrance, /data-option-level=/);
+
+  for (const tier of ["premium", "signature"] as const) {
+    const filtered = getHomeTierDefinition(mayne, tier);
+    assert.equal(filtered.categories.length, mayne.categories.length);
+    const markup = renderToStaticMarkup(<HomeConfigurator definition={mayne} inclusionTier={tier} />);
+    assert.match(markup, new RegExp(`data-selected-finish-level="${tier}"`));
+    assert.match(markup, new RegExp(`data-option-level="${tier}"`));
+    assert.doesNotMatch(markup, new RegExp(`data-option-level="${tier === "premium" ? "signature" : "premium"}"`));
+    assert.equal(filtered.categories.filter((category) => category.kind !== "coordinated").length, 8);
+  }
+});
+
 test("every custom home uses its stored area and the reference rates", () => {
   assert.equal(homePricing.premium.rate, 250);
   assert.equal(homePricing.signature.rate, 300);

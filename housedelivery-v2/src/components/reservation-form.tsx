@@ -33,12 +33,14 @@ function readFormValue(formData: FormData, name: keyof InquiryFormValues) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function isAcceptedInquiryResponse(value: unknown): value is { accepted: true } {
+function isAcceptedInquiryResponse(value: unknown): value is { accepted: true; deliveryConfirmed: true } {
   return (
     typeof value === "object" &&
     value !== null &&
     "accepted" in value &&
-    value.accepted === true
+    value.accepted === true &&
+    "deliveryConfirmed" in value &&
+    value.deliveryConfirmed === true
   );
 }
 

@@ -67,7 +67,16 @@ test("every active Design Studio introduces the shared image note before any sel
       <HomeConfigurator definition={registration.definition} />,
     );
     assert.equal(occurrenceCount(markup, designStudioImageNote), 1, registration.homeId);
-    assert.ok(markup.indexOf(designStudioImageNote) < markup.indexOf("data-home-category="));
+    if (registration.homeId === "salt-spring") {
+      assert.ok(markup.indexOf(designStudioImageNote) < markup.indexOf("data-home-category="));
+    } else {
+      assert.match(markup, /data-finish-level-selector/);
+      assert.doesNotMatch(markup, /data-home-category=/);
+      const selected = renderToStaticMarkup(
+        <HomeConfigurator definition={registration.definition} inclusionTier="premium" />,
+      );
+      assert.ok(selected.indexOf(designStudioImageNote) < selected.indexOf("data-home-category="));
+    }
     assert.doesNotMatch(markup, /Representative visualization; final system/);
     assert.doesNotMatch(markup, /Images illustrate design intent;/);
   }
