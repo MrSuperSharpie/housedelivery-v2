@@ -24,7 +24,7 @@ const baseQuestions = [
 ];
 export function CampaignLanding({ campaign }: { campaign: Campaign }) {
   const laneway = campaign === "laneway-carriage-homes";
-  const cta = laneway ? "Start a Free Property Check" : "Start Your Home Inquiry";
+  const cta = laneway ? "Get a Preliminary Property Snapshot" : "Start Your Home Inquiry";
   const homes = laneway ? [
     { name: "The Willow Nook", heroImage: "/images/carriage-homes/The-Willow-Nook-1.jpg", summary: "A compact residence with warm detailing and a considered connection to outdoor living.", slug: "laneway-carriage/willow-nook" },
     { name: "The Heritage Mews", heroImage: "/images/carriage-homes/Heritage-Mews-1.jpg", summary: "A carriage-home design with a character of its own. Explore its suitability for your property.", slug: "laneway-carriage/heritage-mews" },

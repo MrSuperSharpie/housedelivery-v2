@@ -116,7 +116,7 @@ export function CampaignInquiryForm({ campaign }: { campaign: Campaign }) {
     <div hidden aria-hidden="true"><label>Company<input name="company" tabIndex={-1} autoComplete="off" /></label></div>
     {verificationError ? <p role="alert" className={styles.error}>Form verification is unavailable. <button type="button" onClick={() => void refreshToken()}>Retry verification</button> or email our team.</p> : null}
     {error ? <p role="alert" className={styles.error}>{error}</p> : null}
-    <button className={styles.button} type="submit" disabled={sending || !token} aria-busy={sending}>{step === 1 ? sending ? "Checking your property…" : laneway ? "Check My Property" : "Continue" : sending ? "Sending your inquiry…" : "Request a Conversation"}<span aria-hidden="true">→</span></button>
+    <button className={styles.button} type="submit" disabled={sending || !token} aria-busy={sending}>{step === 1 ? sending ? "Checking your property…" : laneway ? "Get a Preliminary Property Snapshot" : "Continue" : sending ? "Sending your inquiry…" : "Request a Conversation"}<span aria-hidden="true">→</span></button>
     {step === 2 ? <button type="button" className={styles.back} disabled={sending} onClick={() => { setStep(1); setError(""); requestAnimationFrame(() => heading.current?.focus()); }}>← Back to property details</button> : null}
     <p className={styles.formPrivacy}>By submitting, you ask House Delivery to contact you about your project. We use our email provider and sales records to handle your inquiry. No marketing subscription. <Link href="/privacy">Privacy &amp; Cookies</Link></p>
     <p className={styles.formPrivacy}>Prefer email? <a href="mailto:sales@housedelivery.ca">sales@housedelivery.ca</a></p>

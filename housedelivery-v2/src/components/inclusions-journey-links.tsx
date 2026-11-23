@@ -130,11 +130,13 @@ export function HomeDesignJourneyLink({
   homeName,
   href,
   availability,
+  hideUnavailableMessage = false,
   className,
 }: {
   homeName: string;
   href?: string;
   availability: "available" | "coming-soon" | "preview-only";
+  hideUnavailableMessage?: boolean;
   className?: string;
 }) {
   const plannerHomeContext = usePlannerHomeViewContext();
@@ -213,6 +215,7 @@ export function HomeDesignJourneyLink({
   }
 
   if (availability === "coming-soon" || !href) {
+    if (hideUnavailableMessage) return null;
     return (
       <span
         aria-disabled="true"

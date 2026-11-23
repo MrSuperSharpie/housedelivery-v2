@@ -149,7 +149,7 @@ test("every migrated home shares the Get My Look Book flow and House Delivery va
     );
     assert.doesNotMatch(markup, /Email My Look Book/);
     assert.equal(
-      occurrenceCount(markup, "Check My Property"),
+      occurrenceCount(markup, "Request a Review of This Home"),
       2,
       `${definition.homeName}: property check is primary and repeated once`,
     );

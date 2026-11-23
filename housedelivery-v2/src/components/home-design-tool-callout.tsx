@@ -28,6 +28,7 @@ type HomeDesignToolCalloutProps = {
   requiredChapterCount?: number;
   areaScope?: "model" | "combined-residences";
   plannerModelId?: string;
+  reviewHref?: string;
 };
 
 export function HomeDesignToolCallout({
@@ -41,6 +42,7 @@ export function HomeDesignToolCallout({
   requiredChapterCount,
   areaScope,
   plannerModelId,
+  reviewHref,
 }: HomeDesignToolCalloutProps) {
   const isPrimary = variant === "primary";
   const isPreviewOnly = availability === "preview-only";
@@ -170,6 +172,7 @@ export function HomeDesignToolCallout({
 
       <div className={cn("max-w-2xl", isPrimary && "lg:justify-self-end")}>
         {isPrimary && !isPreviewOnly && !isComingSoon ? <p data-home-walkthrough-invitation className="mb-6 text-sm leading-7 text-white/60"><span className="font-medium text-white/84">Experience your home before it&apos;s built.</span> Explore an optional personalized architectural walkthrough of your selected design, interiors and finishes. {walkthroughQualification}</p> : null}
+        {isPrimary && !isPreviewOnly && !isComingSoon && reviewHref && !activePlannerContext ? <Link href={reviewHref} className="mb-6 inline-flex min-h-11 items-center gap-3 border-b border-white/30 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/78 hover:text-white">Request a Project Review without a Look Book <ArrowRight aria-hidden="true" className="size-4" /></Link> : null}
         {appearance === "editorial" && requiredChapterCount ? <p className="mb-6 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#d5c29f]">{requiredChapterCount} required design chapters</p> : null}
         {appearance === "editorial" && areaScope === "combined-residences" && pricingSquareFeet ? <p className="mb-6 text-sm leading-7 text-white/80">Combined model area: {pricingSquareFeet.toLocaleString("en-CA")} sq. ft. Select each residence’s interior tier independently in the existing Look Book.</p> : null}
         {pricingSquareFeet && isPrimary ? (

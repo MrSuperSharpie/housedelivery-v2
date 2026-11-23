@@ -10,14 +10,13 @@ import { readModelProjectReturn } from "@/lib/model-inquiry";
 
 type Props = { modelSlug: string; modelName: string; inquiryHref: string; image?: { src: string; alt: string } };
 
-export function HomeProjectInquiry({ modelSlug, modelName, inquiryHref, image }: Props) {
+export function HomeProjectInquiry({ modelSlug, inquiryHref, image }: Props) {
   const [projectReturn, setProjectReturn] = useState<string>();
   useEffect(() => {
     let active = true;
     window.queueMicrotask(() => { if (active) setProjectReturn(readModelProjectReturn(window.location.search, `custom:${modelSlug}`)); });
     return () => { active = false; };
   }, [modelSlug]);
-  const shortName = modelName.replace(/^The\s+/, "").replace(/\s+House$/, "");
   return <section id="reserve" data-home-project-inquiry className="home-pilot-inquiry relative isolate scroll-mt-40 overflow-hidden border-y border-white/20 px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
     {image ? <><Image src={image.src} alt="" fill quality={100} unoptimized loading="lazy" sizes="100vw" className="-z-20 object-cover object-center" /><div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b0c10]/95 via-[#0b0c10]/90 to-[#0b0c10]/65" /></> : null}
     <div className="mx-auto max-w-[1504px]">
@@ -26,7 +25,7 @@ export function HomeProjectInquiry({ modelSlug, modelName, inquiryHref, image }:
         <h2 className="max-w-5xl text-[clamp(3.2rem,7vw,7.5rem)] font-medium leading-[0.94] tracking-[-0.06em]">{projectReturn ? "Continue your" : "Let's talk about"}<br /><span className="text-[#d5c29f]">{projectReturn ? "housing project." : "your plans."}</span></h2>
         <div className="max-w-xl border-l border-white/30 pl-6">
           <p className="text-sm leading-7 text-white/80">{projectReturn ? "Return to your existing project with your planning context and selections intact." : "Whether you're considering one residence or a larger development, tell us what you're planning. We'll discuss the right next steps."}</p>
-          <Link href={projectReturn ?? inquiryHref} data-model-inquiry-primary onClick={() => trackAnalyticsEvent("model_cta_click", { model_slug: modelSlug, action: projectReturn ? "project_return" : "inquiry" })} className="mt-7 flex min-h-14 items-center justify-between gap-6 px-5 py-4 text-[10px] font-semibold uppercase leading-5 tracking-[0.1em] text-[#0b0c10] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{projectReturn ? "Return to My Project" : `Talk to us about ${shortName}`}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link href={projectReturn ?? inquiryHref} data-model-inquiry-primary onClick={() => trackAnalyticsEvent("model_cta_click", { model_slug: modelSlug, action: projectReturn ? "project_return" : "inquiry" })} className="mt-7 flex min-h-14 items-center justify-between gap-6 px-5 py-4 text-[10px] font-semibold uppercase leading-5 tracking-[0.1em] text-[#0b0c10] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">{projectReturn ? "Return to My Project" : "Request a Project Review"}<ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
       </div>
       <div className="mt-14 grid gap-5 border-t border-white/30 pt-7 sm:grid-cols-[auto_1fr] sm:items-start sm:gap-12">

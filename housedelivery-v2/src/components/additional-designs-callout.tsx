@@ -5,7 +5,7 @@ import styles from "./additional-designs-callout.module.css";
 
 export function AdditionalDesignsCallout({ landing = false }: { landing?: boolean }) {
   const Heading = landing ? "h3" : "h2";
-  const invitation = <>Explore More Designs <span aria-hidden="true">↗</span></>;
+  const invitation = <>Ask About More Designs <span aria-hidden="true">↗</span></>;
 
   return (
     <aside

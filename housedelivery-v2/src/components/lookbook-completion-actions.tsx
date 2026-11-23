@@ -529,7 +529,7 @@ export function LookBookCompletionActions({
                 </h4>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-white/60">
                   Share a few project details when you’d like House Delivery to
-                  review fit and next steps.
+                  review how this selected home may fit your property and discuss next steps. This is a personal review, not an instant property snapshot.
                 </p>
               </div>
               <button
@@ -538,7 +538,7 @@ export function LookBookCompletionActions({
                 aria-expanded={activeForm === "property"}
                 className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black"
               >
-                <span>Check My Property</span>
+                <span>Request a Review of This Home</span>
                 <House className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -556,7 +556,7 @@ export function LookBookCompletionActions({
                     Property feasibility
                   </p>
                   <h4 id="lookbook-property-heading" tabIndex={-1} className="mt-3 text-2xl font-medium tracking-[-0.04em] outline-none">
-                    Check my property
+                    Request a review of this home
                   </h4>
                 </div>
                 <button type="button" onClick={() => setActiveForm(null)} className="min-h-11 px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/58">Close</button>
@@ -585,7 +585,7 @@ export function LookBookCompletionActions({
                 you about whether this home may work for your property or project.
               </p>
               {error ? <p role="alert" className="mt-5 bg-amber-100 p-4 text-sm leading-6 text-amber-900">{error}</p> : null}
-              <button type="submit" disabled={submitting} className="mt-7 flex min-h-14 w-full items-center justify-between gap-5 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white disabled:cursor-wait disabled:opacity-55"><span>{submitting ? "Submitting…" : "Submit Property Check"}</span><ArrowRight className="size-4" aria-hidden="true" /></button>
+              <button type="submit" disabled={submitting} className="mt-7 flex min-h-14 w-full items-center justify-between gap-5 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white disabled:cursor-wait disabled:opacity-55"><span>{submitting ? "Submitting…" : "Request a Review of This Home"}</span><ArrowRight className="size-4" aria-hidden="true" /></button>
             </form>
           ) : null}
         </div>
@@ -641,7 +641,7 @@ export function LookBookCompletionActions({
               aria-expanded={activeForm === "property"}
               className="flex min-h-14 items-center justify-between gap-4 border border-white/44 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
-              <span>Check My Property</span>
+              <span>Request a Review of This Home</span>
               <House className="size-4 shrink-0" aria-hidden="true" />
             </button>
           </div>

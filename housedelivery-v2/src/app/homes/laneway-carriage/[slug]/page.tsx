@@ -232,16 +232,15 @@ export default async function CarriageHomeDetailPage({
                 <HomeDesignJourneyLink
                   homeName={configuratorRegistration?.homeName ?? model.name}
                   href={hasApprovedLookBook ? "#home-inclusions" : undefined}
-                  availability={
-                    hasApprovedLookBook ? "available" : "coming-soon"
-                  }
+                  availability={hasApprovedLookBook ? "available" : "coming-soon"}
+                  hideUnavailableMessage
                   className="mt-7"
                 />
                 <Link
-                  href="/#reserve"
+                  href={`/?design=laneway-carriage:${encodeURIComponent(model.slug)}#reserve`}
                   className="group mt-5 flex items-center justify-between bg-white px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.17em] text-[#0b0c10]"
                 >
-                  Start your project review
+                  Request a Project Review
                   <ArrowRight
                     size={14}
                     className="transition-transform group-hover:translate-x-1"

@@ -288,6 +288,7 @@ export default async function HomeDetailPage({
               variant="primary"
               availability={designToolDiscovery.availability}
               pricingSquareFeet={model.squareFeet}
+              reviewHref={buildModelInquiryHref(model.slug, models)}
             /> : null}
           </div>
         </section>
@@ -325,6 +326,7 @@ export default async function HomeDetailPage({
                 requiredChapterCount={configuratorRegistration?.activeChapterIds.length}
                 areaScope={presentation?.areaScope}
                 plannerModelId={`custom:${model.slug}`}
+                reviewHref={buildModelInquiryHref(model.slug, models)}
               />
             </div>
           </section>
@@ -398,13 +400,13 @@ export default async function HomeDetailPage({
               </HeadlineReveal>
               <div className="max-w-sm border-l border-white/18 pl-6">
                 <p className="text-sm leading-6 text-white/48">
-                  Tell us who you are planning for and how many homes you need. We’ll guide you through the next steps.
+                  Tell us about your property and interest in {model.name}. We’ll review your details and discuss the next step.
                 </p>
                 <Link
-                  href="/plan-a-housing-project"
+                  href={buildModelInquiryHref(model.slug, models)}
                   className="group mt-7 flex items-center justify-between bg-white px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.17em] text-black"
                 >
-                  Plan a Housing Project
+                  Request a Project Review
                   <ArrowRight
                     size={14}
                     className="transition-transform group-hover:translate-x-1"
