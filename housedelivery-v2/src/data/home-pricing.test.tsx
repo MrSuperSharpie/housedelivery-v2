@@ -17,6 +17,15 @@ test("Mayne requires a finish collection and keeps all eight chapters within the
   assert.match(entrance, /data-finish-level-selector/);
   assert.match(entrance, /data-select-finish-level="premium"/);
   assert.match(entrance, /data-select-finish-level="signature"/);
+  assert.match(
+    entrance.match(/<button[^>]*data-select-finish-level="premium"[\s\S]*?<\/button>/)?.[0] ?? "",
+    /Beautifully coordinated finishes that balance quality, durability, style and lasting value\./,
+  );
+  assert.match(
+    entrance.match(/<button[^>]*data-select-finish-level="signature"[\s\S]*?<\/button>/)?.[0] ?? "",
+    /A more luxurious selection of materials, finishes and architectural details for those seeking an elevated living experience\./,
+  );
+  assert.match(entrance, /Both collections share the same commitment to quality and durability\. Signature finishes carry an additional cost, confirmed during project review\./);
   assert.doesNotMatch(entrance, /data-option-level=/);
 
   for (const tier of ["premium", "signature"] as const) {

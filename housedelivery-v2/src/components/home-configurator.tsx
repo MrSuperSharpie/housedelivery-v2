@@ -1124,11 +1124,19 @@ export function HomeConfigurator({
                       data-select-finish-level={tier}
                       aria-pressed={selectedTier === tier}
                       onClick={() => changeFinishLevel(tier)}
-                      className={`min-h-14 border px-5 text-left text-sm font-medium transition-colors ${selectedTier === tier ? "border-white bg-white text-black" : "border-white/30 text-white hover:border-white"}`}
+                      className={`min-h-14 border px-5 py-4 text-left text-sm font-medium transition-colors ${selectedTier === tier ? "border-white bg-white text-black" : "border-white/30 text-white hover:border-white"}`}
                     >
-                      {homePricing[tier].label} finish collection
+                      <span className="block">{homePricing[tier].label} finish collection</span>
+                      <span className="mt-3 block text-xs font-normal leading-5 opacity-70">
+                        {tier === "premium"
+                          ? "Beautifully coordinated finishes that balance quality, durability, style and lasting value."
+                          : "A more luxurious selection of materials, finishes and architectural details for those seeking an elevated living experience."}
+                      </span>
                     </button>
                   ))}
+                  <p className="text-xs leading-5 text-white/60 sm:col-span-2">
+                    Both collections share the same commitment to quality and durability. Signature finishes carry an additional cost, confirmed during project review.
+                  </p>
                 </div>
               </div>
               {mixedSavedDesign ? (
