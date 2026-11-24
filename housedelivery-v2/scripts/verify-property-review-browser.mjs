@@ -33,6 +33,7 @@ async function run() {
           contentType: "application/json",
           body: JSON.stringify({
             accepted: true,
+            deliveryConfirmed: true,
             propertySnapshot: {
               status: "yellow",
               statusLabel: "REVIEW IN PROGRESS",

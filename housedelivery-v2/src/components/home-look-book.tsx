@@ -10,7 +10,6 @@ import {
 } from "@/components/design-studio-image-note";
 import { HomeConfiguratorJourney } from "@/components/home-configurator-journey";
 import { LookBookCompletionActions } from "@/components/lookbook-completion-actions";
-import { useLookBookPrint } from "@/components/use-lookbook-print";
 import {
   coastalDesignDirectionLabel,
   coastalInfluenceNotice,
@@ -38,6 +37,8 @@ import {
 import { getHomeConfigurationFinishLevel, homePricing } from "@/data/home-pricing";
 
 import { projectNextStepDescription, projectInvitationCopy, walkthroughQualification } from "@/data/project-next-steps";
+import { getInclusionPackage } from "@/data/inclusions";
+import { representativeFinishCaption, type PersonalizedLookBookBrief } from "@/data/personalized-lookbook";
 import { lookBookProjectReviewHref } from "@/lib/lookbook/project-review";
 
 type HomeLookBookProps = {
@@ -63,7 +64,9 @@ type HomeLookBookProps = {
   savedConfigurationId?: string;
   savedHasContact?: boolean;
   savedView?: boolean;
+  firstNationsReturnHref?: string;
   printMode?: boolean;
+  personalizedBrief?: PersonalizedLookBookBrief;
 };
 
 type ResolvedSelection = LookBookSelection & {
@@ -82,6 +85,7 @@ type EditorialContext = Pick<
   | "onPreviewOption"
   | "directSourceImages"
   | "printMode"
+  | "personalizedBrief"
 > & { readOnly?: boolean };
 
 function CoastalLookBookSummary({
@@ -382,11 +386,11 @@ function HouseDeliveryValueSection({
 function SaveLookBookButton({
   placement,
   onSave,
-  isPreparing,
+  preparing,
 }: {
   placement: "top" | "completion";
-  onSave: () => Promise<boolean>;
-  isPreparing: boolean;
+  onSave: () => void;
+  preparing: boolean;
 }) {
   const isCompletionControl = placement === "completion";
 
@@ -394,9 +398,8 @@ function SaveLookBookButton({
     <button
       type="button"
       data-save-look-book={placement}
-      onClick={() => void onSave()}
-      disabled={isPreparing}
-      aria-busy={isPreparing}
+      onClick={onSave}
+      disabled={preparing}
       className={
         isCompletionControl
           ? "inline-flex min-h-14 items-center justify-center gap-3 border border-white/44 px-6 text-[9px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
@@ -404,7 +407,7 @@ function SaveLookBookButton({
       }
     >
       <Printer aria-hidden="true" className="size-4" strokeWidth={1.5} />
-      {isPreparing ? "Preparing PDF…" : "Save / Print PDF"}
+      {preparing ? "Preparing PDF…" : "Save / Print PDF"}
     </button>
   );
 }
@@ -766,7 +769,7 @@ function SelectionCaption({
       className={compact ? "pt-3" : "pt-5"}
     >
       <p className="text-[8px] font-semibold uppercase tracking-[0.17em] text-black/52">
-        {selection.label} / {levelLabel(selection)}
+        {selection.label} / {context.personalizedBrief ? getInclusionPackage(selection.level).name : levelLabel(selection)}
       </p>
       <div className="mt-2 flex items-start justify-between gap-5">
         <p
@@ -910,6 +913,7 @@ function CinematicSelectionPage({
             }
           />
         </div>
+        {context.personalizedBrief ? <p className="mt-3 text-xs leading-5 text-black/65">{representativeFinishCaption}</p> : null}
         <div className="grid gap-8 lg:grid-cols-[1.25fr_0.75fr] lg:gap-20">
           <div>
             <SelectionCaption selection={hero} context={context} />
@@ -1185,6 +1189,36 @@ function IncompleteLookBook({
   );
 }
 
+function PersonalizedBriefPage({ brief, homeName }: { brief: PersonalizedLookBookBrief; homeName: string }) {
+  return (
+    <section data-look-book-print-page data-look-book-personalized-brief>
+      <div className="look-book-page-inner">
+        <header className="look-book-editorial-header border-t border-black/20 pt-5">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/65">{homeName} / Design brief</p>
+          <h3 className="mt-5 text-5xl font-medium uppercase leading-none tracking-[-0.065em]">{brief.collectionName}</h3>
+          <p className="mt-4 text-sm leading-6 text-black/75">{brief.collectionPalette}. Individual finishes reflect your selections.</p>
+          <p className="mt-2 text-sm leading-6 text-black/75"><strong>{getInclusionPackage(brief.tier).name} inclusion package direction.</strong> Final scope, product availability and pricing are confirmed during project review.</p>
+        </header>
+        {brief.floorPlan ? (
+          <figure className="mt-7 border-t border-black/20 pt-4">
+            <figcaption className="text-[10px] font-semibold uppercase tracking-[0.15em] text-black/75">Published architectural floor plan / {homeName}</figcaption>
+            <div className="relative mt-3 aspect-[16/9] bg-[#f8f6f0]">
+              <Image src={brief.floorPlan.src} alt={brief.floorPlan.alt} fill loading="eager" unoptimized sizes="100vw" className="object-contain" />
+            </div>
+            <p className="mt-2 text-xs text-black/65">Reference plan. Dimensions and site requirements are confirmed with House Delivery.</p>
+          </figure>
+        ) : null}
+        {brief.notes ? (
+          <div className="mt-6 border-t border-black/20 pt-4">
+            <h4 className="text-[10px] font-semibold uppercase tracking-[0.15em] text-black/75">Your customization requests</h4>
+            <p className="mt-2 text-sm leading-6 text-black/80 [overflow-wrap:anywhere]">{brief.notes}</p>
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function HomeLookBook({
   definition,
   configuration,
@@ -1198,9 +1232,10 @@ export function HomeLookBook({
   savedConfigurationId,
   savedHasContact = false,
   savedView = false,
+  firstNationsReturnHref,
   printMode = false,
+  personalizedBrief,
 }: HomeLookBookProps) {
-  const { printLookBook, isPreparingPrint, printError } = useLookBookPrint();
   const requiredCategories = getHomeConfiguratorJourneyCategories(definition);
   const isReady = requiredCategories.every((category) =>
     isCategoryComplete(category, configuration),
@@ -1232,11 +1267,12 @@ export function HomeLookBook({
   const projectDesignName =
     personalization.projectDesignName ?? plannerContext?.designLabel;
   const projectRecord = personalization.project;
+  const firstNationsBook = Boolean(firstNationsReturnHref || projectRecord);
   const preparedDate = formatLookBookPreparedDate(personalization.preparedAt);
   const isSubmitted = configuration.reviewStatus === "ready-for-review";
   const selectionSections = getLookBookSelectionSections(lookBook.sections);
   const projectCulturalImage =
-    configuration.culturalExteriorInterest && (plannerContext || projectRecord)
+    configuration.culturalExteriorInterest && (plannerContext || projectRecord || (readOnly && projectDesignName))
       ? getCulturalDesignImage(definition.homeId)
       : undefined;
   const coverImage = projectCulturalImage ?? lookBook.home.heroImage;
@@ -1251,6 +1287,7 @@ export function HomeLookBook({
     directSourceImages,
     readOnly,
     printMode,
+    personalizedBrief,
   };
   return (
     <section
@@ -1258,7 +1295,7 @@ export function HomeLookBook({
       tabIndex={-1}
       aria-labelledby="home-look-book-heading"
       data-look-book-ready="true"
-      data-look-book-expected-pages={selectionSections.length + 5 + (projectCulturalImage ? 1 : 0)}
+      data-look-book-expected-pages={selectionSections.length + 5 + (projectCulturalImage ? 1 : 0) + (personalizedBrief ? 1 : 0)}
       data-look-book-personalized="true"
       data-look-book-finish-level={finishLevel}
       data-review-status={configuration.reviewStatus}
@@ -1271,9 +1308,11 @@ export function HomeLookBook({
         initialHasContact={savedHasContact}
         initialCustomer={personalization.customer}
         savedView={savedView}
-        enabled={!plannerContext}
+        firstNationsBook={firstNationsBook}
+        firstNationsReturnHref={firstNationsReturnHref}
+        enabled={!plannerContext && !personalizedBrief}
       >
-        {(customerHomeTitle, customer, requestProjectReview) => {
+        {(customerHomeTitle, print, customer, requestProjectReview) => {
           const personalTitle = projectDesignName ?? customerHomeTitle;
           const customerName = customer
             ? getLookBookCustomerName(customer)
@@ -1296,8 +1335,7 @@ export function HomeLookBook({
                 </p>
               </div>
               <div className="flex flex-col gap-3 sm:items-end">
-                <SaveLookBookButton placement="top" onSave={printLookBook} isPreparing={isPreparingPrint} />
-                {printError ? <p role="alert" className="text-xs text-black/70">{printError}</p> : null}
+                <SaveLookBookButton placement="top" onSave={print.download} preparing={print.preparing} />
               <button
                 type="button"
                 onClick={() => plannerContext.onSaveAndReturn()}
@@ -1337,6 +1375,7 @@ export function HomeLookBook({
             <Image src="/images/brand/house-delivery-logo-tan.png" alt="House Delivery Inc." width={1370} height={537} loading="eager" unoptimized className="h-11 w-auto object-contain" />
             <p className="text-right font-mono text-[8px] uppercase tracking-[0.16em] text-white/70">
               {projectDesignName ? "Project Look Book" : "Personalized Look Book"}<br />{personalization.reference}
+              {personalizedBrief ? <><br />Model exterior rendering</> : null}
             </p>
           </div>
           <div>
@@ -1358,7 +1397,7 @@ export function HomeLookBook({
               {personalTitle}
             </h2>
             <div className="mt-9 flex flex-col gap-3 border-t border-white/48 pt-5 text-[8px] uppercase tracking-[0.17em] text-white/76 sm:flex-row sm:items-center sm:justify-between">
-              <p>{projectRecord ? `${projectRecord.name} / ${projectRecord.id}` : projectDesignName ? `Project design / ${projectDesignName}` : preparedForLabel}</p><p>{preparedDate} / {lookBook.home.areaLabel}</p>
+              <p>{projectRecord ? `${projectRecord.name} / ${projectRecord.id}` : projectDesignName ? `Project design / ${projectDesignName}` : preparedForLabel}</p><p>{configuration.inclusionTier ? <>{configuration.inclusionTier === "premium" ? "Premium" : "Signature"} inclusion tier / </> : null}{preparedDate} / {lookBook.home.areaLabel}</p>
             </div>
             {projectRecord ? <p className="mt-4 max-w-5xl text-[8px] uppercase leading-5 tracking-[0.14em] text-white/62">{projectRecord.designGroupName} / {projectRecord.assignedQuantity} {projectRecord.assignedQuantity === 1 ? "home" : "homes"} / {projectRecord.deliveryGroup} / {projectRecord.exteriorExpression} / Revision {projectRecord.revision}</p> : null}
           </div>
@@ -1371,6 +1410,8 @@ export function HomeLookBook({
           image={projectCulturalImage}
         />
       ) : null}
+
+      {personalizedBrief ? <PersonalizedBriefPage brief={personalizedBrief} homeName={definition.residenceLabel} /> : null}
 
       <HouseDeliveryOpeningStatement homeName={definition.residenceLabel} />
 
@@ -1393,9 +1434,9 @@ export function HomeLookBook({
               <span className="block">{personalTitle}.</span>{" "}<span className="block text-white/48">Ready to become real.</span>
             </h3>
             <p className="mt-9 max-w-2xl text-sm leading-7 text-white/58">
-              This personal Look Book carries your selected design language into
-              House Delivery review, product confirmation and the project-specific
-              visualization stage.
+              {firstNationsBook
+                ? "This Look Book records the selected design direction for your housing project and supports House Delivery review."
+                : "This personal Look Book carries your selected design language into House Delivery review, product confirmation and the project-specific visualization stage."}
             </p>
             <div className="mt-14 grid border-t border-white/20 lg:grid-cols-3">
               {lookBook.nextStageSteps.map((step, index) => (
@@ -1409,9 +1450,26 @@ export function HomeLookBook({
             </div>
             <div data-look-book-project-invitation className="mt-7 border-t border-white/18 pt-5">
               <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-white/52">Your next chapter / Let&apos;s begin</p>
-              <h4 className="mt-3 text-2xl font-medium uppercase tracking-[-0.04em] text-white">Let&apos;s talk about your home.</h4>
-              <p className="mt-3 max-w-2xl text-[11px] leading-6 text-white/64">{projectInvitationCopy}</p>
-              <a data-look-book-project-review href={lookBookProjectReviewHref(definition.homeId, savedConfigurationId)} onClick={requestProjectReview ? event => { event.preventDefault(); requestProjectReview(); } : undefined} className="mt-4 inline-flex min-h-11 items-center gap-5 border border-white/44 px-5 py-3 text-[9px] font-semibold uppercase tracking-[0.13em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Request your personal project review <span aria-hidden="true">↗</span></a>
+              <h4 className="mt-3 text-2xl font-medium uppercase tracking-[-0.04em] text-white">
+                {firstNationsBook ? "Continue your housing project." : "Let's talk about your home."}
+              </h4>
+              <p className="mt-3 max-w-2xl text-[11px] leading-6 text-white/64">
+                {firstNationsBook ? "Review this design alongside the Opportunity Report as part of your housing project’s House Delivery review." : projectInvitationCopy}
+              </p>
+              {!firstNationsBook ? (
+                <a data-look-book-project-review href={personalizedBrief ? new URL(lookBookProjectReviewHref(definition.homeId), "https://www.housedelivery.ca").href : lookBookProjectReviewHref(definition.homeId, savedConfigurationId)} onClick={requestProjectReview ? event => { event.preventDefault(); requestProjectReview(); } : undefined} className="mt-4 inline-flex min-h-11 items-center gap-5 border border-white/44 px-5 py-3 text-[9px] font-semibold uppercase tracking-[0.13em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Request your personal project review <span aria-hidden="true">↗</span></a>
+              ) : null}
+              {!plannerContext && !projectDesignName && !projectRecord && !personalizedBrief && !printMode ? (
+                <a
+                  href="/#financial-corridors"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="look-book-screen-control mt-2 flex min-h-11 w-fit items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.13em] text-white/74 underline decoration-white/40 underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                >
+                  Explore Funding &amp; Financing <span aria-hidden="true">↗</span>
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : null}
             </div>
           </div>
 
@@ -1433,8 +1491,7 @@ export function HomeLookBook({
                   </button>
                 )}
                 <div className="grid gap-3">
-                  <SaveLookBookButton placement="completion" onSave={printLookBook} isPreparing={isPreparingPrint} />
-                  {printError ? <p role="alert" className="text-xs text-white/80">{printError}</p> : null}
+                  <SaveLookBookButton placement="completion" onSave={print.download} preparing={print.preparing} />
                   <button
                     type="button"
                     onClick={() => plannerContext.onSaveAndReturn()}

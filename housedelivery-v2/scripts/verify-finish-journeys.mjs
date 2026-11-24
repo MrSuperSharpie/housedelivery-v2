@@ -16,7 +16,7 @@ async function assertTier(page, tier) {
   assert.equal(await page.locator('[data-home-category][data-category-kind]:not([data-category-kind="coordinated"])').count(), 8);
 }
 
-function projectDesignUrl(audience, variation, quantity, projectName) {
+function projectDesignUrl(audience, variation, quantity, projectName, tier) {
   const url = new URL(`${baseUrl}/homes/mayne`);
   Object.entries({
     planner: audience,
@@ -33,6 +33,7 @@ function projectDesignUrl(audience, variation, quantity, projectName) {
       ? "/first-nations-project-planner#planner-design-center"
       : `/project-portfolio-planner?audience=${audience}#planner-design-center`,
   }).forEach(([key, value]) => url.searchParams.set(key, value));
+  if (audience !== "municipality-non-profit") url.searchParams.set("inclusionTier", tier);
   url.hash = "home-inclusions";
   return url.href;
 }
@@ -89,16 +90,16 @@ try {
     ["developer", "developer-group", 2, "signature"],
     ["municipality-non-profit", "municipal-group", 3, "premium"],
   ]) {
-    await page.goto(projectDesignUrl(audience, variation, quantity, `QA ${audience}`));
+    await page.goto(projectDesignUrl(audience, variation, quantity, `QA ${audience}`, tier));
     await page.locator('[data-planner-design-context]').waitFor();
     assert.match(await page.locator('[data-planner-design-context]').innerText(), new RegExp(`${quantity} homes?`));
     await page.locator(`[data-select-finish-level="${tier}"]`).click();
     await assertTier(page, tier);
-    const saved = await page.evaluate((variationId) => JSON.parse(localStorage.getItem(`house-delivery:planner-design:v1:custom:mayne:${variationId}`)), variation);
+    const saved = await page.evaluate(({ variationId, tier, audience }) => JSON.parse(localStorage.getItem(`house-delivery:planner-design:v1:custom:mayne:${variationId}${audience === "municipality-non-profit" ? "" : `:${tier}`}`)), { variationId: variation, tier, audience });
     assert.equal(saved.finishLevel, tier);
   }
   const groupLevels = await page.evaluate(() => ["group-a", "group-b"].map((variation) =>
-    JSON.parse(localStorage.getItem(`house-delivery:planner-design:v1:custom:mayne:${variation}`)).finishLevel,
+    JSON.parse(localStorage.getItem(`house-delivery:planner-design:v1:custom:mayne:${variation}:${variation === "group-a" ? "premium" : "signature"}`)).finishLevel,
   ));
   assert.deepEqual(groupLevels, ["premium", "signature"], "First Nations groups retain separate finish levels");
 

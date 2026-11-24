@@ -2,10 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import {
   getHomeConfiguratorJourneyCategories,
+  isHomeInclusionLevel,
   type HomeConfiguration,
   type HomeConfiguratorDefinition,
 } from "@/data/home-configurator";
 import { getConfirmedHomeFinishLevels } from "@/data/home-pricing";
+import { getDuplexTierDefinition } from "@/data/duplex-home-pricing";
+import { getHomeTierDefinition } from "@/data/home-pricing";
 import { createLookBookReference } from "@/data/home-look-book";
 import { getHomeConfiguratorRegistration } from "@/data/home-configurators";
 import {
@@ -20,6 +23,10 @@ import {
   type StoredLookBook,
   type StoredLookBookSelection,
 } from "@/lib/lookbook/types";
+
+import { parseConfigurationId } from "@/lib/lookbook/configuration-id";
+
+export { parseConfigurationId };
 
 export class LookBookValidationError extends Error {}
 
@@ -47,15 +54,6 @@ function isEmail(value: string) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-export function parseConfigurationId(value: unknown) {
-  const id = singleLine(value, 80);
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    id,
-  )
-    ? id.toLowerCase()
-    : undefined;
 }
 
 export function createConfigurationId() {
@@ -166,7 +164,7 @@ export function parsePropertyFeasibility(
   };
 }
 
-function resolveConfiguration(
+export function resolveLookBookConfiguration(
   definition: HomeConfiguratorDefinition,
   value: unknown,
 ) {
@@ -183,11 +181,17 @@ function resolveConfiguration(
     throw new LookBookValidationError("The configuration is not valid for this home.");
   }
 
+  const inclusionTier = isHomeInclusionLevel(value.inclusionTier) ? value.inclusionTier : undefined;
+  const selectionDefinition = inclusionTier
+    ? definition.homeId === "salt-spring"
+      ? getDuplexTierDefinition(definition, { a: inclusionTier, b: inclusionTier }, inclusionTier)
+      : getHomeTierDefinition(definition, inclusionTier)
+    : definition;
   const inclusionSelections: HomeConfiguration["inclusionSelections"] = {};
   const flooringSelections: HomeConfiguration["flooringSelections"] = {};
   const selections: StoredLookBookSelection[] = [];
 
-  for (const category of getHomeConfiguratorJourneyCategories(definition)) {
+  for (const category of getHomeConfiguratorJourneyCategories(selectionDefinition)) {
     if (category.kind === "standard" || category.kind === "room-look") {
       const rawSelection = value.inclusionSelections[category.id];
       if (!isRecord(rawSelection) || rawSelection.status !== "confirmed") {
@@ -252,6 +256,7 @@ function resolveConfiguration(
     ...(value.finishLevel === "premium" || value.finishLevel === "signature"
       ? { finishLevel: value.finishLevel }
       : {}),
+    ...(inclusionTier ? { inclusionTier } : {}),
     ...(typeof value.culturalExteriorInterest === "boolean"
       ? { culturalExteriorInterest: value.culturalExteriorInterest }
       : {}),
@@ -303,7 +308,7 @@ export function parseCompletedLookBook(
     throw new LookBookValidationError("This home does not have an active Look Book.");
   }
 
-  const resolved = resolveConfiguration(definition, configurationValue);
+  const resolved = resolveLookBookConfiguration(definition, configurationValue);
   return { registration, definition, ...resolved };
 }
 

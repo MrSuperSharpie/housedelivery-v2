@@ -5,6 +5,7 @@ import { CampaignInquiryForm, ModelInquiryLink } from "@/components/campaign-inq
 import { CampaignInquiryLink, CampaignStickyInquiry } from "@/components/campaign-inquiry-link";
 import { CampaignHeroMedia } from "@/components/campaign-hero-media";
 import { CampaignCatalogueOptions } from "@/components/campaign-catalogue-options";
+import { HousingConciergeLauncher } from "@/components/housing-concierge-launcher";
 import { models } from "@/data/models";
 import type { Campaign } from "@/lib/campaign-lead";
 import styles from "@/app/build-your-home/campaign.module.css";
@@ -32,7 +33,13 @@ export function CampaignLanding({ campaign }: { campaign: Campaign }) {
   const questions = laneway ? [["What is included in the free preliminary property review?", "Enter your property address and municipality for a preliminary check of available government property information. You’ll see a property snapshot and can then request a personal conversation. Some locations or site conditions require manual review. This is not a survey, formal zoning determination, engineering assessment or guarantee of municipal approval."], ...baseQuestions] : baseQuestions;
   return <div className={styles.page}>
     <a className={styles.skip} href="#campaign-content">Skip to content</a>
-    <header className={styles.header}><Link href="/" aria-label="House Delivery home"><Image src="/images/brand/house-delivery-logo-tan.png" width={153} height={42} alt="House Delivery" /></Link><span className={styles.headerContext}>{laneway ? "Laneway & Carriage Homes" : "Custom Homes"}</span></header>
+    <header className={styles.header}>
+      <Link href="/" aria-label="House Delivery home"><Image src="/images/brand/house-delivery-logo-tan.png" width={153} height={42} alt="House Delivery" /></Link>
+      <div className="flex items-center gap-3">
+        <span className={styles.headerContext}>{laneway ? "Laneway & Carriage Homes" : "Custom Homes"}</span>
+        <HousingConciergeLauncher />
+      </div>
+    </header>
     <main id="campaign-content">
       <section className={styles.hero} aria-labelledby="campaign-title">
         <CampaignHeroMedia laneway={laneway} />

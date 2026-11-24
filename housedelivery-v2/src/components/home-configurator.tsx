@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import {
   DesignStudioImageNote,
@@ -16,6 +16,10 @@ import { HomeFlooringCategory } from "@/components/home-flooring-category";
 import { HomeImagePreview } from "@/components/home-image-preview";
 import { HomeInclusionCategory } from "@/components/home-inclusion-category";
 import { HomeLookBook } from "@/components/home-look-book";
+import { PersonalizedLookBookActions } from "@/components/personalized-lookbook-actions";
+import { SavedLookBook } from "@/components/saved-lookbook";
+import { getInclusionPackage } from "@/data/inclusions";
+import { applyInteriorCollection, getInteriorCollection, representativeFinishCaption, type PersonalizedLookBookOffer } from "@/data/personalized-lookbook";
 import {
   createDefaultHomeConfiguration,
   getDisplayedFlooringOption,
@@ -24,6 +28,7 @@ import {
   getHomeConfiguratorJourneyCategories,
   getProjectCoordinatedCategories,
   isCategoryComplete,
+  isHomeInclusionLevel,
   type HomeConfiguration,
   type HomeConfiguratorDefinition,
   type HomeFlooringCategory as HomeFlooringCategoryData,
@@ -54,18 +59,28 @@ import {
 } from "@/lib/lookbook/analytics";
 import { captureFirstTouchAttribution } from "@/lib/lookbook/attribution";
 import {
+  buildPlannerDesignHref,
+  getLegacyPlannerConfigurationKey,
+  getLocalPlannerDesign,
   getPlannerConfigurationKey,
   getPlannerReturnKey,
+  plannerInclusionTierLabels,
+  plannerInclusionTierNote,
   readPlannerDesignSession,
+  readPlannerHomeViewContext,
+  rememberPlannerInclusionTier,
   type PlannerDesignReturn,
   type PlannerDesignSession,
 } from "@/lib/planner-design-session";
+import { usesPlannerInclusionTier } from "@/lib/project-planner";
 
 type HomeConfiguratorProps = {
   definition: HomeConfiguratorDefinition;
   directSourceImages?: boolean;
   inclusionTier?: HomeInclusionLevel;
+  plannerTier?: HomeInclusionLevel;
   residenceBTier?: HomeInclusionLevel;
+  personalizedOffer?: PersonalizedLookBookOffer;
 };
 
 type HomeImagePreviewTarget = {
@@ -312,37 +327,139 @@ function PlannerDesignContext({
   );
 }
 
-export function TieredHomeConfigurator(props: Omit<HomeConfiguratorProps, "inclusionTier">) {
+function PlannerSavedDesign({
+  definition,
+  session,
+}: {
+  definition: HomeConfiguratorDefinition;
+  session: PlannerDesignSession;
+}) {
+  const [configuration, setConfiguration] = useState<HomeConfiguration | null>();
+  useEffect(() => {
+    let active = true;
+    window.queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const variation = getLocalPlannerDesign(session)?.variation;
+        const legacy = window.localStorage.getItem(getLegacyPlannerConfigurationKey(session));
+        const saved = variation?.configuration ?? (legacy ? JSON.parse(legacy) as HomeConfiguration : null);
+        setConfiguration(
+          saved?.homeId === definition.homeId &&
+          saved.schemaVersion === definition.configurationVersion &&
+          saved.lookBookPersonalization
+            ? saved
+            : null,
+        );
+      } catch {
+        setConfiguration(null);
+      }
+    });
+    return () => { active = false; };
+  }, [definition.homeId, definition.configurationVersion, session]);
+
+  return (
+    <>
+      <div id={configuration ? undefined : "home-look-book"} className="look-book-screen-control mx-auto max-w-[1504px] scroll-mt-24 px-5 py-8 text-white sm:px-8 lg:px-12">
+        <a href={session.returnHref} className="text-sm underline underline-offset-4">← Return to My Project</a>
+        {configuration === null ? <p className="mt-4">This Look Book is not available on this device.</p> : null}
+      </div>
+      {configuration ? (
+        <SavedLookBook
+          definition={definition}
+          configuration={configuration}
+          localPlannerView
+          firstNationsReturnHref={session.audience === "first-nations" ? session.returnHref : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function TieredHomeConfigurator(props: Omit<HomeConfiguratorProps, "inclusionTier" | "plannerTier">) {
+  const pathname = usePathname();
   const searchParams = useSearchParams();
+  const search = searchParams.toString();
+  const session = useMemo(() => readPlannerDesignSession(search), [search]);
+  const homeContext = readPlannerHomeViewContext(search);
+  const context = session ?? homeContext;
+  const isTieredPlanner = Boolean(
+    context &&
+    context.modelId === `custom:${props.definition.homeId}` &&
+    usesPlannerInclusionTier(context.audience),
+  );
   const value = searchParams.get("inclusionTier") ??
     (props.definition.homeId === "solace" ? searchParams.get("solaceTier") : null);
-  const tier = value === "premium" || value === "signature" ? value : undefined;
+  const tier = isTieredPlanner
+    ? session?.inclusionTier
+    : isHomeInclusionLevel(value) ? value : undefined;
   const residenceBTier = searchParams.get("residenceBTier") === "signature" ? "signature" : "premium";
-  return <HomeConfigurator key={tier ?? "default"} {...props} inclusionTier={tier} residenceBTier={residenceBTier} />;
+  const personalizedOffer = !isTieredPlanner && searchParams.get("lookbook") === "personalized"
+    ? props.personalizedOffer
+    : undefined;
+
+  if (isTieredPlanner && session && searchParams.get("plannerView") === "look-book") {
+    return <PlannerSavedDesign definition={props.definition} session={session} />;
+  }
+
+  if (isTieredPlanner && !tier && context) {
+    const linkStyle = "inline-flex min-h-11 items-center border border-white/35 px-5 text-xs font-semibold uppercase tracking-widest hover:bg-white hover:text-black";
+    return (
+      <section id="home-inclusions" className="scroll-mt-24 bg-[#0b0c10] px-5 py-24 text-white sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-[1504px]">
+          <h2 className="text-3xl font-medium tracking-tight">Choose an inclusion tier</h2>
+          <p className="mt-4 text-sm text-white/65">
+            {session ? "Choose Premium or Signature for this Design Group." : "Choose Premium or Signature in the home’s inclusion packages to start your design."}
+          </p>
+          {session ? (
+            <>
+              <p className="mt-2 text-sm text-white/65">{plannerInclusionTierNote}</p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a className={linkStyle} href={buildPlannerDesignHref(`${pathname}?inclusionTier=premium`, session)}>{plannerInclusionTierLabels.premium}</a>
+                <a className={linkStyle} href={buildPlannerDesignHref(`${pathname}?inclusionTier=signature`, session)}>{plannerInclusionTierLabels.signature}</a>
+              </div>
+            </>
+          ) : null}
+          <a className="mt-6 inline-block text-sm underline underline-offset-4" href={context.returnHref}>← Return to My Project</a>
+        </div>
+      </section>
+    );
+  }
+
+  return <HomeConfigurator key={personalizedOffer ? "personalized" : tier ?? "default"} {...props} personalizedOffer={personalizedOffer} inclusionTier={tier} plannerTier={isTieredPlanner ? tier : undefined} residenceBTier={isTieredPlanner && tier ? tier : residenceBTier} />;
 }
 
 export function HomeConfigurator({
   definition: originalDefinition,
   directSourceImages = false,
   inclusionTier,
+  plannerTier,
   residenceBTier = "premium",
+  personalizedOffer,
 }: HomeConfiguratorProps) {
-  const [selectedTier, setSelectedTier] = useState<HomeInclusionLevel | undefined>(inclusionTier);
+  const [personalizedPreset, setPersonalizedPreset] = useState(personalizedOffer?.presets[0]);
+  const [selectedTier, setSelectedTier] = useState<HomeInclusionLevel | undefined>(personalizedOffer?.presets[0]?.tier ?? inclusionTier);
   const [finishLevelDrafts, setFinishLevelDrafts] = useState<FinishLevelDrafts>({});
   const [mixedSavedDesign, setMixedSavedDesign] = useState(false);
+  const availableTiers = [...new Set(personalizedOffer?.presets.map((preset) => preset.tier))];
   const isDuplex = originalDefinition.homeId === "salt-spring";
   const [duplexTiers, setDuplexTiers] = useState<DuplexTiers>({ a: inclusionTier ?? "premium", b: residenceBTier });
   const definition = useMemo(
-    () => isDuplex ? getDuplexTierDefinition(originalDefinition, duplexTiers) : selectedTier ? getHomeTierDefinition(originalDefinition, selectedTier) : originalDefinition,
-    [originalDefinition, selectedTier, isDuplex, duplexTiers],
+    () => isDuplex ? getDuplexTierDefinition(originalDefinition, duplexTiers, plannerTier) : selectedTier ? getHomeTierDefinition(originalDefinition, selectedTier) : originalDefinition,
+    [originalDefinition, selectedTier, isDuplex, duplexTiers, plannerTier],
   );
   const useDirectSourceImages =
     directSourceImages || hasDesignBoardImages(definition);
   const [configuration, setConfiguration] = useState<HomeConfiguration>(() => {
     const initial = createDefaultHomeConfiguration(originalDefinition);
-    return selectedTier && !isDuplex
-      ? { ...applyHomeTier(definition, initial), finishLevel: selectedTier }
-      : isDuplex ? applyHomeTier(definition, initial) : initial;
+    const tierConfiguration = selectedTier || isDuplex ? applyHomeTier(definition, initial) : initial;
+    const configured = personalizedOffer && personalizedPreset
+      ? applyInteriorCollection(definition, tierConfiguration, personalizedOffer, personalizedPreset)
+      : tierConfiguration;
+    return {
+      ...configured,
+      ...(selectedTier && !isDuplex ? { finishLevel: selectedTier } : {}),
+      ...(plannerTier ? { inclusionTier: plannerTier } : {}),
+    };
   });
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(
     () => getHomeConfiguratorJourneyCategories(definition)[0]?.id ?? null,
@@ -377,7 +494,26 @@ export function HomeConfigurator({
   );
   const closeImagePreview = useCallback(() => {
     setImagePreviewTarget(null);
-  }, []);
+  }, [setImagePreviewTarget]);
+
+  function chooseCollection(preset: NonNullable<typeof personalizedPreset>) {
+    if (!personalizedOffer || (preset.id === personalizedPreset?.id && preset.tier === selectedTier)) return;
+    const drafts = { ...finishLevelDrafts };
+    if (selectedTier) drafts[selectedTier] = configuration;
+    const nextDefinition = getHomeTierDefinition(originalDefinition, preset.tier);
+    const compatibleConfiguration = applyHomeTier(nextDefinition, drafts[preset.tier] ?? configuration);
+    const next = preset.tier !== selectedTier && drafts[preset.tier]
+      ? { ...compatibleConfiguration, finishLevel: preset.tier }
+      : { ...applyInteriorCollection(nextDefinition, compatibleConfiguration, personalizedOffer, preset), finishLevel: preset.tier };
+    drafts[preset.tier] = next;
+    setFinishLevelDrafts(drafts);
+    setSelectedTier(preset.tier);
+    setPersonalizedPreset(preset);
+    setConfiguration(next);
+    setActiveCategoryId(getHomeConfiguratorJourneyCategories(nextDefinition).find((category) => !isCategoryComplete(category, next))?.id ?? null);
+    setActiveFlooringZoneId(null);
+    closeImagePreview();
+  }
 
   function changeResidenceTier(residence: "a" | "b", tier: HomeInclusionLevel) {
     const nextTiers = { ...duplexTiers, [residence]: tier };
@@ -391,6 +527,11 @@ export function HomeConfigurator({
 
   function changeFinishLevel(tier: HomeInclusionLevel) {
     if (isDuplex || tier === selectedTier) return;
+    if (personalizedOffer) {
+      const preset = personalizedOffer.presets.find((candidate) => candidate.tier === tier);
+      if (preset) chooseCollection(preset);
+      return;
+    }
     const drafts: FinishLevelDrafts = { ...finishLevelDrafts };
     if (selectedTier) {
       drafts[selectedTier] = configuration;
@@ -427,6 +568,7 @@ export function HomeConfigurator({
   }
 
   useEffect(() => {
+    if (personalizedOffer) return;
     let active = true;
     window.queueMicrotask(() => {
       if (!active) return;
@@ -438,17 +580,24 @@ export function HomeConfigurator({
           ? getPlannerConfigurationKey(session)
           : standaloneConfigurationKey(originalDefinition.homeId);
         const saved = window.localStorage.getItem(storageKey);
+        const previous = session && !saved
+          ? getLocalPlannerDesign(session)?.variation.configuration
+          : undefined;
+        const legacy = session && plannerTier && !saved && !previous
+          ? window.localStorage.getItem(getLegacyPlannerConfigurationKey(session))
+          : null;
+        const serialized = saved ?? legacy;
+        const restored: unknown = serialized ? JSON.parse(serialized) : previous;
         const drafts = readFinishLevelDrafts(
           window.localStorage.getItem(`${storageKey}:finish-drafts`),
           originalDefinition,
         );
-        if (saved) {
-          const restored: unknown = JSON.parse(saved);
-          if (isSavedConfiguration(restored, originalDefinition)) {
-            const savedConfiguration = restored as HomeConfiguration & {
+        if (session && plannerTier) rememberPlannerInclusionTier(session);
+        if (isSavedConfiguration(restored, originalDefinition)) {
+          const savedConfiguration = restored as HomeConfiguration & {
             culturalDesignDirection?: { choice?: string };
-            };
-            const { culturalDesignDirection, ...currentConfiguration } = savedConfiguration;
+          };
+          const { culturalDesignDirection, ...currentConfiguration } = savedConfiguration;
             const culturalExteriorInterest =
               session?.culturalExteriorInterest ??
               savedConfiguration.culturalExteriorInterest ??
@@ -457,14 +606,17 @@ export function HomeConfigurator({
                 : undefined);
             const restoredConfiguration = {
               ...currentConfiguration,
+              ...(plannerTier ? { inclusionTier: plannerTier } : {}),
               ...(culturalExteriorInterest !== undefined
                 ? { culturalExteriorInterest }
                 : {}),
             };
             if (isDuplex) {
-              const restoredTiers = getSavedDuplexTiers(originalDefinition, restoredConfiguration, { a: inclusionTier ?? "premium", b: residenceBTier });
+              const restoredTiers = plannerTier
+                ? { a: plannerTier, b: plannerTier }
+                : getSavedDuplexTiers(originalDefinition, restoredConfiguration, { a: selectedTier ?? "premium", b: residenceBTier });
               setDuplexTiers(restoredTiers);
-              setConfiguration(applyHomeTier(getDuplexTierDefinition(originalDefinition, restoredTiers), restoredConfiguration));
+              setConfiguration(applyHomeTier(getDuplexTierDefinition(originalDefinition, restoredTiers, plannerTier), restoredConfiguration));
             } else {
               const savedTier = getHomeConfigurationFinishLevel(originalDefinition, restoredConfiguration);
               const mixed = getConfirmedHomeFinishLevels(originalDefinition, restoredConfiguration).length > 1;
@@ -485,7 +637,6 @@ export function HomeConfigurator({
                   }
                 : restoredConfiguration);
             }
-          }
         } else if (session?.culturalExteriorInterest !== undefined) {
           setFinishLevelDrafts(drafts);
           setConfiguration((current) => ({
@@ -510,7 +661,7 @@ export function HomeConfigurator({
     return () => {
       active = false;
     };
-  }, [originalDefinition, isDuplex, inclusionTier, residenceBTier]);
+  }, [originalDefinition, isDuplex, inclusionTier, selectedTier, residenceBTier, personalizedOffer, plannerTier]);
 
   useEffect(() => {
     const captured = captureFirstTouchAttribution();
@@ -566,7 +717,7 @@ export function HomeConfigurator({
   function completeStandaloneLookBook(
     nextConfiguration: HomeConfiguration,
   ): HomeConfiguration {
-    if (plannerSession || nextConfiguration.lookBookPersonalization) {
+    if (personalizedOffer || plannerSession || nextConfiguration.lookBookPersonalization) {
       return nextConfiguration;
     }
     const preparedAt = new Date();
@@ -1059,7 +1210,7 @@ export function HomeConfigurator({
             />
           </div>
 
-          {isDuplex ? (
+          {isDuplex && !plannerTier ? (
             <div id="design-studio-start" data-duplex-tiers className="mb-12 scroll-mt-36 border-t border-white/15 pt-7">
               <p className="max-w-3xl text-sm leading-7 text-white/60">Choose an interior tier independently for each residence, then confirm six interior chapters per residence, one shared exterior and one shared windows and patio doors package. Changing a residence’s tier clears only its incompatible choices.</p>
               <div className="mt-6 grid gap-6 sm:grid-cols-2">
@@ -1077,7 +1228,7 @@ export function HomeConfigurator({
             </div>
           ) : null}
 
-          <div id={isDuplex ? undefined : "design-studio-start"} className="scroll-mt-40 grid gap-12 border-t border-white/15 pt-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end lg:gap-20">
+          <div id={isDuplex && !plannerTier ? undefined : "design-studio-start"} className="scroll-mt-40 grid gap-12 border-t border-white/15 pt-7 lg:grid-cols-[0.78fr_1.22fr] lg:items-end lg:gap-20">
             <div>
               <p
                 className="eyebrow"
@@ -1107,7 +1258,7 @@ export function HomeConfigurator({
                 Create the visual brief for your home in{" "}
                 {requiredCategories.length} controlled choices. Start with the
                 kitchen, then move through the major spaces and finishes that
-                define your {definition.homeName}. {isDuplex ? "Each residence shows four options from its own interior tier." : selectedTier
+                define your {definition.homeName}. {personalizedPreset ? "Confirm or customize the collection’s starting choices in each chapter." : isDuplex && !plannerTier ? "Each residence shows four options from its own interior tier." : selectedTier
                   ? `Your ${homePricing[selectedTier].label} selection shows only ${homePricing[selectedTier].label} options.`
                   : "Choose Premium or Signature to view the matching finish options."}
               </p>
@@ -1164,6 +1315,34 @@ export function HomeConfigurator({
                 </p>
               ) : null}
             </div>
+          ) : null}
+          {personalizedPreset && personalizedOffer ? (
+            <fieldset className="mt-12 grid gap-6 border-t border-white/20 pt-7 sm:grid-cols-2">
+              <legend className="pr-4 text-sm font-medium text-white">Personalize your Look Book</legend>
+              <div>
+                <label htmlFor="lookbook-package" className="text-xs font-semibold uppercase tracking-[0.14em] text-white/80">Inclusion package</label>
+                <select id="lookbook-package" value={personalizedPreset.tier} onChange={(event) => {
+                  const next = personalizedOffer.presets.find((preset) => preset.tier === event.target.value);
+                  if (next) chooseCollection(next);
+                }} className="mt-3 block min-h-12 w-full border border-white/25 bg-[#111216] px-4 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+                  {availableTiers.map((tier) => <option key={tier} value={tier}>{getInclusionPackage(tier).name}</option>)}
+                </select>
+                <p className="mt-3 text-sm leading-6 text-white/65">Package direction for project review. Final scope and pricing are confirmed with House Delivery.</p>
+              </div>
+              <div>
+                <label htmlFor="lookbook-collection" className="text-xs font-semibold uppercase tracking-[0.14em] text-white/80">Interior collection</label>
+                <select id="lookbook-collection" value={personalizedPreset.id} onChange={(event) => {
+                  const next = personalizedOffer.presets.find((preset) => preset.id === event.target.value && preset.tier === personalizedPreset.tier);
+                  if (next) chooseCollection(next);
+                }} aria-describedby="lookbook-collection-palette" className="mt-3 block min-h-12 w-full border border-white/25 bg-[#111216] px-4 text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2">
+                  {personalizedOffer.presets.filter((preset) => preset.tier === personalizedPreset.tier).map((preset) => (
+                    <option key={preset.id} value={preset.id}>{getInteriorCollection(preset.id).name}</option>
+                  ))}
+                </select>
+                <p id="lookbook-collection-palette" className="mt-3 text-sm leading-6 text-white/65">{getInteriorCollection(personalizedPreset.id).palette}. Changing the collection resets its suggested interior choices.</p>
+              </div>
+              <p className="text-sm leading-6 text-white/65 sm:col-span-2">{representativeFinishCaption}</p>
+            </fieldset>
           ) : null}
 
           <ol
@@ -1344,38 +1523,50 @@ export function HomeConfigurator({
         </div>
       </section>
 
-      {isDuplex || selectedTier ? <HomeLookBook
-        definition={definition}
-        configuration={configuration}
-        onCreateLookBook={createLookBook}
-        onEditCategory={editCategory}
-        onPreviewOption={(categoryId, optionId, zoneId) =>
-          setImagePreviewTarget({
-            categoryId,
-            optionId,
-            zoneId,
-            returnFocusId: `home-look-book-preview-trigger-${optionId}-${zoneId ?? categoryId}`,
-          })
-        }
-        onSubmit={() =>
-          setConfiguration((current) => ({
-            ...current,
-            reviewStatus: "ready-for-review",
-          }))
-        }
-        plannerContext={
-          plannerSession
-            ? {
-                designLabel: `${definition.homeName} — ${plannerSession.designLabel}`,
-                assignedQuantity: plannerSession.assignedQuantity,
-                projectName: plannerSession.projectName,
-                deliveryGroup: plannerSession.deliveryGroup,
-                onSaveAndReturn: saveLookBookAndReturnToPlanner,
-              }
-            : undefined
-        }
-        directSourceImages={useDirectSourceImages}
-      /> : null}
+      {personalizedPreset && personalizedOffer ? (
+        <PersonalizedLookBookActions
+          homeName={definition.residenceLabel}
+          homeKey={personalizedOffer.homeKey}
+          tier={personalizedPreset.tier}
+          collectionId={personalizedPreset.id}
+          configuration={configuration}
+          canDownload={completedCount === requiredCategories.length}
+        />
+      ) : isDuplex || selectedTier ? (
+        <HomeLookBook
+          definition={definition}
+          configuration={configuration}
+          onCreateLookBook={createLookBook}
+          onEditCategory={editCategory}
+          onPreviewOption={(categoryId, optionId, zoneId) =>
+            setImagePreviewTarget({
+              categoryId,
+              optionId,
+              zoneId,
+              returnFocusId: `home-look-book-preview-trigger-${optionId}-${zoneId ?? categoryId}`,
+            })
+          }
+          onSubmit={() =>
+            setConfiguration((current) => ({
+              ...current,
+              reviewStatus: "ready-for-review",
+            }))
+          }
+          firstNationsReturnHref={plannerSession?.audience === "first-nations" ? plannerSession.returnHref : undefined}
+          plannerContext={
+            plannerSession
+              ? {
+                  designLabel: `${definition.homeName} — ${plannerSession.designLabel}`,
+                  assignedQuantity: plannerSession.assignedQuantity,
+                  projectName: plannerSession.projectName,
+                  deliveryGroup: plannerSession.deliveryGroup,
+                  onSaveAndReturn: saveLookBookAndReturnToPlanner,
+                }
+              : undefined
+          }
+          directSourceImages={useDirectSourceImages}
+        />
+      ) : null}
 
       {imagePreview && imagePreviewTarget ? (
         <HomeImagePreview

@@ -52,9 +52,10 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        {children}
-        <CampaignFooterBoundary><SiteFooter /></CampaignFooterBoundary>
-        {process.env.CONCIERGE_ENABLED === "true" ? <HousingConcierge /> : null}
+        <HousingConcierge enabled={process.env.CONCIERGE_ENABLED === "true"}>
+          {children}
+          <CampaignFooterBoundary><SiteFooter /></CampaignFooterBoundary>
+        </HousingConcierge>
         <Suspense fallback={null}>
           <AnalyticsManager />
         </Suspense>

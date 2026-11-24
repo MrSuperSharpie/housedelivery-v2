@@ -2,17 +2,18 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { models } from "@/data/models";
 import { sendInquiryEmail } from "@/lib/inquiry-email";
-import { getLookBookPublicOrigin } from "@/lib/lookbook/email";
 import {
   getLookBookRepository,
   LookBookStorageUnavailableError,
 } from "@/lib/lookbook/repository";
 import {
   formatPlannerHandoffEmail,
+  getPlannerDesignLinks,
   parsePlannerProjectHandoff,
   PlannerHandoffValidationError,
   type PlannerProjectHandoff,
 } from "@/lib/planner-handoff";
+import { getPlannerPreviewEmailCapture } from "@/lib/planner-preview-email";
 import type { StoredPlannerProject } from "@/lib/planner-project-record";
 import {
   createPlannerProject,
@@ -21,7 +22,11 @@ import {
 } from "@/lib/planner-project-repository";
 import {
   derivePlannerReviewToken,
+  derivePlannerLookBookAccess,
+  getPlannerDocumentOrigin,
+  getPlannerReviewSecret,
   hashPlannerReviewToken,
+  isPrivatePlannerSubmissionId,
   PlannerReviewAccessConfigurationError,
 } from "@/lib/planner-review-access";
 import {
@@ -104,6 +109,15 @@ function jsonResponse(body: object, status = 200) {
       "Cache-Control": "no-store",
     },
   });
+}
+
+function inquiryDeliveryFailure(status: 502 | 503, project?: StoredPlannerProject) {
+  return jsonResponse(
+    project
+      ? { error: "The project was saved, but its review notification could not be confirmed.", code: "planner_notification_pending" }
+      : { error: status === 503 ? "Inquiry delivery is temporarily unavailable." : "Inquiry delivery failed." },
+    status,
+  );
 }
 
 function logInquiryFailure(
@@ -247,7 +261,8 @@ export async function POST(request: Request) {
 
   let plannerHandoff: PlannerProjectHandoff | undefined;
   let storedPlannerProject: StoredPlannerProject | undefined;
-  let plannerReviewToken = "";
+  let submittedDesigns: readonly (StoredPlannerProject["designPackages"][number] & { accessToken?: string })[] = [];
+  let capturePlannerPreviewEmail: ReturnType<typeof getPlannerPreviewEmailCapture>;
   let plannerReviewLinks:
     | {
         projectReviewUrl: string;
@@ -257,7 +272,8 @@ export async function POST(request: Request) {
     | undefined;
   if (payload.plannerRecord !== undefined) {
     try {
-      const publicOrigin = getLookBookPublicOrigin(request.url);
+      capturePlannerPreviewEmail = getPlannerPreviewEmailCapture();
+      const publicOrigin = getPlannerDocumentOrigin(request);
       plannerHandoff = parsePlannerProjectHandoff({
         plannerRecord: payload.plannerRecord,
         contact: {
@@ -265,7 +281,7 @@ export async function POST(request: Request) {
           email,
           ...(phone ? { phone } : {}),
         },
-        origin: publicOrigin,
+        origin: "",
       });
       const submittedAt =
         plannerHandoff.state.submittedAt ?? new Date().toISOString();
@@ -280,9 +296,8 @@ export async function POST(request: Request) {
           submittedAt,
         },
       };
-      const reviewSecret =
-        process.env.PLANNER_REVIEW_TOKEN_SECRET?.trim() ?? "";
-      plannerReviewToken = derivePlannerReviewToken(
+      const reviewSecret = getPlannerReviewSecret();
+      const plannerReviewToken = derivePlannerReviewToken(
         plannerHandoff.submissionId,
         reviewSecret,
       );
@@ -297,11 +312,40 @@ export async function POST(request: Request) {
       const existingProject = await findPlannerProjectById(
         plannerHandoff.state.projectId,
       );
+      const privateSubmissionId = isPrivatePlannerSubmissionId(plannerHandoff.submissionId);
+      const repository = getLookBookRepository();
+
       if (existingProject) {
-        if (existingProject.submissionId !== plannerHandoff.submissionId) {
+        if (
+          existingProject.submissionId !== plannerHandoff.submissionId ||
+          existingProject.opportunityReportReference !== plannerHandoff.state.opportunityReportReference
+        ) {
           throw new PlannerHandoffValidationError(
             "This Project ID already has a submitted Opportunity Report. Start a new project record for a materially revised submission.",
           );
+        }
+        const requestedDesigns = new Map(plannerHandoff.packages.map((design) => [design.variationId, design]));
+        if (
+          existingProject.designPackages.length !== requestedDesigns.size ||
+          existingProject.designPackages.some((saved) => {
+            const requested = requestedDesigns.get(saved.variationId);
+            return saved.configurationId !== requested?.configurationId ||
+              saved.revision !== requested.revision;
+          })
+        ) {
+          throw new PlannerHandoffValidationError(
+            "The saved review has different Design Groups. Start a new project record to submit a revised design.",
+          );
+        }
+        for (const design of existingProject.designPackages) {
+          const record = await repository.findById(design.configurationId);
+          if (
+            !record || record.homeSlug !== design.homeSlug ||
+            record.configuration.lookBookPersonalization?.project?.id !== existingProject.id ||
+            record.configuration.lookBookPersonalization.project.designGroupId !== design.variationId
+          ) {
+            throw new Error("A submitted Look Book could not be verified in storage.");
+          }
         }
         if (
           existingProject.reviewTokenHash &&
@@ -319,17 +363,23 @@ export async function POST(request: Request) {
               updatedAt: new Date().toISOString(),
             });
       } else {
-        const repository = getLookBookRepository();
+        if (!privateSubmissionId) {
+          throw new PlannerHandoffValidationError(
+            "Reload the Planner to refresh secure project submission and try again.",
+          );
+        }
         for (const designPackage of plannerHandoff.packages) {
           const existingLookBook = await repository.findById(
             designPackage.configurationId,
           );
-          if (
-            existingLookBook &&
-            existingLookBook.homeSlug !== designPackage.homeSlug
-          ) {
+          const previousProject = existingLookBook?.configuration.lookBookPersonalization?.project;
+          if (existingLookBook && (
+            existingLookBook.homeSlug !== designPackage.homeSlug ||
+            previousProject?.id !== plannerHandoff.state.projectId ||
+            previousProject.designGroupId !== designPackage.variationId
+          )) {
             throw new PlannerHandoffValidationError(
-              "A Design Group Look Book belongs to a different home.",
+              "A Design Group Look Book already belongs to another saved design.",
             );
           }
           await repository.save({
@@ -341,7 +391,7 @@ export async function POST(request: Request) {
               existingLookBook?.createdAt ?? designPackage.record.createdAt,
             completedAt:
               existingLookBook?.completedAt ?? designPackage.record.completedAt,
-          });
+          }, existingLookBook?.updatedAt ?? null);
         }
         storedPlannerProject = await createPlannerProject({
           id: plannerHandoff.state.projectId,
@@ -366,26 +416,45 @@ export async function POST(request: Request) {
           submittedAt,
         });
       }
+
+      submittedDesigns = storedPlannerProject.designPackages.map((design) => {
+        const accessToken = design.documentAccess === "signed-v1"
+          ? derivePlannerLookBookAccess(design.configurationId, reviewSecret)
+          : undefined;
+        return {
+          ...design,
+          ...getPlannerDesignLinks(design, { origin: publicOrigin, accessToken }),
+          accessToken,
+        };
+      });
     } catch (error) {
       const isValidation = error instanceof PlannerHandoffValidationError;
+      const configurationUnavailable = error instanceof PlannerReviewAccessConfigurationError;
+      const reason = isValidation
+        ? "invalid_planner_handoff"
+        : configurationUnavailable
+          ? "planner_review_access_not_configured"
+          : error instanceof LookBookStorageUnavailableError
+            ? "lookbook_storage_not_configured"
+            : "lookbook_storage_failed";
       logInquiryFailure("planner_handoff_failed", {
         requestId,
         status: isValidation ? 400 : 503,
         durationMs: Date.now() - startedAt,
-        reason: isValidation
-          ? "invalid_planner_handoff"
-          : error instanceof PlannerReviewAccessConfigurationError
-            ? "planner_review_access_not_configured"
-          : error instanceof LookBookStorageUnavailableError
-            ? "lookbook_storage_not_configured"
-            : "lookbook_storage_failed",
+        reason,
         errorType: error instanceof Error ? error.name : "UnknownError",
       });
+      const previewUnavailable = configurationUnavailable && process.env.VERCEL_ENV === "preview";
       return jsonResponse(
         {
+          code: previewUnavailable ? "planner_preview_unavailable" : reason,
           error: isValidation
             ? error.message
-            : "Project design-package storage is temporarily unavailable.",
+            : previewUnavailable
+              ? "Project submission is unavailable on this Preview."
+              : configurationUnavailable
+                ? "Project review access is temporarily unavailable."
+                : "Project design-package storage is temporarily unavailable.",
         },
         isValidation ? 400 : 503,
       );
@@ -403,17 +472,14 @@ export async function POST(request: Request) {
     process.env.INQUIRY_FROM_EMAIL?.trim() ||
     "House Delivery Website <inquiries@housedelivery.ca>";
 
-  if (shouldDeliverEmail && !resendApiKey) {
+  if (shouldDeliverEmail && !capturePlannerPreviewEmail && !resendApiKey) {
     logInquiryFailure("inquiry_configuration_failed", {
       requestId,
       status: 503,
       durationMs: Date.now() - startedAt,
       reason: "missing_resend_api_key",
     });
-    return jsonResponse(
-      { error: "Inquiry delivery is temporarily unavailable." },
-      503,
-    );
+    return inquiryDeliveryFailure(503, storedPlannerProject);
   }
 
   const isPlannerProjectReview = Boolean(plannerContext || plannerHandoff);
@@ -426,7 +492,7 @@ export async function POST(request: Request) {
     ? formatPlannerHandoffEmail({
         state: storedPlannerProject.projectState,
         submissionId: storedPlannerProject.submissionId,
-        packages: storedPlannerProject.designPackages,
+        packages: submittedDesigns,
       }, {
         firstName,
         lastName,
@@ -539,8 +605,7 @@ export async function POST(request: Request) {
     );
   } else {
     try {
-      const response = await sendInquiryEmail({
-        apiKey: resendApiKey!,
+      const delivery = {
         idempotencyKey,
         message: propertyEmailMessages?.internal ?? {
           from: fromEmail,
@@ -549,7 +614,10 @@ export async function POST(request: Request) {
           subject: internalSubject,
           text: message,
         },
-      });
+      };
+      const response = capturePlannerPreviewEmail
+        ? await capturePlannerPreviewEmail(delivery)
+        : await sendInquiryEmail({ apiKey: resendApiKey!, ...delivery });
 
       const providerResponse: unknown = await response.json().catch(() => null);
 
@@ -561,7 +629,7 @@ export async function POST(request: Request) {
           providerStatus: response.status,
           providerError: providerErrorName(providerResponse),
         });
-        return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+        return inquiryDeliveryFailure(502, storedPlannerProject);
       }
 
       if (!providerMessageId(providerResponse)) {
@@ -572,7 +640,7 @@ export async function POST(request: Request) {
           reason: "missing_provider_message_id",
           providerStatus: response.status,
         });
-        return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+        return inquiryDeliveryFailure(502, storedPlannerProject);
       }
 
       if (storedPlannerProject) {
@@ -603,7 +671,7 @@ export async function POST(request: Request) {
         durationMs: Date.now() - startedAt,
         errorType: error instanceof Error ? error.name : "UnknownError",
       });
-      return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+      return inquiryDeliveryFailure(502, storedPlannerProject);
     }
   }
 
@@ -663,11 +731,13 @@ export async function POST(request: Request) {
       ? {
           projectStatus: storedPlannerProject.lifecycleStatus,
           submissionId: storedPlannerProject.submissionId,
-          designGroups: storedPlannerProject.designPackages.map((designPackage) => ({
+          submittedAt: storedPlannerProject.submittedAt,
+          designGroups: submittedDesigns.map((designPackage) => ({
             variationId: designPackage.variationId,
             configurationId: designPackage.configurationId,
             lookBookUrl: designPackage.lookBookUrl,
             pdfUrl: designPackage.pdfUrl,
+            accessToken: designPackage.accessToken,
           })),
         }
       : {}),
