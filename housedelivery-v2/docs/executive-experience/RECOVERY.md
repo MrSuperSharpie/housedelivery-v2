@@ -35,3 +35,18 @@ Production alias observed before recovery:
 - Source baseline: `c791a63` (inspected source hashes match; original CLI deployment lacks Git SHA metadata).
 
 The prior Edgar-only staged production build `dpl_5t2PHaBsWCiX7bkqMjrFLxmTdFba` is preserved but is not the two-representative review build. The original uncommitted `next-env.d.ts` generated import is deliberately excluded from the release commit.
+
+## Review deployment and completed checks
+
+- Reviewed runtime source: `5fca7aad6b062b20a5c2a4d08ae246d55f13aefc`.
+- Preview deployment: `dpl_Fbt6p2dsiKDWoAjAzUoArjzzxXG3`, READY, preview environment.
+- Edgar: https://housedelivery-v2-pj0q65m9r-edavis-animalmarkets-projects.vercel.app/executive
+- Brian: https://housedelivery-v2-pj0q65m9r-edavis-animalmarkets-projects.vercel.app/executive/brian
+- Temporary review-access URLs were delivered in the conversation; no bypass values are stored in this document. Deployment protection remains enabled.
+- Both variants passed the preserved six-viewport browser suite, scroll progression, manual stage selection, community scales, film playback/pause/loop, video failure, data saver, reduced motion, keyboard and no-JavaScript checks.
+- Fresh unauthenticated browser sessions opened each review link successfully. Live main HTML exactly matched the verified local build. Contact email, greeting, canonical URL, native share URL and no-JavaScript contact were verified for both representatives.
+- Main HTML is identical after contact normalization. Desktop screenshots passed visual parity; measured mean channel difference was 0.02716 out of 255 from image rasterization. No creative adjustment was made to resolve browser rendering noise.
+- Read-only preview smoke checks returned 200 for `/`, `/build-your-home`, `/inclusions`, `/catalog/bc-duplex`, `/homes/langley`, `/plan-a-housing-project`, and `/warranty`. No lead forms or external notifications were submitted.
+- After staging, `www.housedelivery.ca` still pointed to `dpl_88dZH2c9CaS2QThu3WEWxYmQDVhK`, with the same alias-update timestamp. The rollback point and old staged production build were retained.
+- GitHub backup push was rejected before execution by automatic approval review. The user subsequently instructed: **Keep the branch local.** No GitHub push is authorized; keep `release/executive-experience` local.
+- The user must personally approve both previews before any production promotion. This recovery does not authorize promotion.
