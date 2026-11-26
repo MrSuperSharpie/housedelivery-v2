@@ -32,10 +32,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/executive/index.html", destination: "/executive", permanent: true }];
   },
-  async rewrites() {
-    // Keep the executive experience independent of the main application layout.
-    return [{ source: "/executive", destination: "/executive/index.html" }];
-  },
   async headers() {
     return [
       {

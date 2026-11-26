@@ -125,5 +125,4 @@
       if(error.name !== 'AbortError') status.textContent=`Copy this link to share: ${url.href}`;
     }
   });
-  document.querySelector('#project-mailto').href = 'mailto:edavis@housedelivery.ca?subject=' + encodeURIComponent('House Delivery — Housing opportunity') + '&body=' + encodeURIComponent('Hi Edgar,\n\nI reviewed the House Delivery executive experience and would like to explore a housing opportunity.\n\nOrganization / community:\nProject location:\nApproximate number of homes:\nCurrent stage / target timing:\n\nBest regards,');
 })();
