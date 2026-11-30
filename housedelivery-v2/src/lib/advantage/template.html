@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0B0D0C">
+  <meta name="theme-color" content="#0B0C0E">
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="One considered design. Three parallel workstreams. Explore the House Delivery Advantage, from personalization to a place to call home.">
   <meta property="og:title" content="The House Delivery Advantage | Architecture Delivered.">
@@ -27,8 +27,7 @@
 </header>
 
 <main>
-  <!-- HERO -->
-  <section class="hero" id="top" aria-labelledby="hero-title">
+<section class="hero" id="top" aria-labelledby="hero-title">
     <picture class="hero-image">
       <source media="(max-width:700px)" srcset="/advantage/assets/architecture-mobile.webp">
       <img src="/advantage/assets/architecture.webp" width="1800" height="1357" alt="A contemporary timber and glass home, with warm living spaces opening onto a garden at dusk" fetchpriority="high">
@@ -39,7 +38,7 @@
         <span class="pulse-dot" aria-hidden="true"></span>
         <span>The House Delivery Advantage</span>
       </div>
-      <h1 id="hero-title">Beautifully considered.<br><em>Intelligently delivered.</em></h1>
+      <h1 id="hero-title">Beautifully considered.<br> <em>Intelligently delivered.</em></h1>
       <p class="hero-statement">While traditional sites are still waiting on materials,<br><strong>our factories are already building the home.</strong></p>
       <div class="hero-actions">
         <a class="button-gold" href="#comparison">
@@ -54,9 +53,7 @@
       <span>More Home. Less Waiting.</span>
     </div>
   </section>
-
-  <!-- INTERACTIVE COMPARATOR: WHY IT MATTERS -->
-  <section class="comparator-section section-pad" id="comparison" aria-labelledby="comparison-title">
+<section class="comparator-section section-pad" id="comparison" aria-labelledby="comparison-title">
     <div class="section-header-split">
       <div>
         <p class="eyebrow dark-eyebrow">A fundamental shift in homebuilding</p>
@@ -67,55 +64,60 @@
 
     <div class="comparator-card">
       <div class="comparator-toolbar">
-        <div class="mode-switch" role="group" aria-label="Compare construction methods">
-          <button type="button" class="mode-btn active" data-mode="advantage" aria-pressed="true">
+        <div class="mode-switch" hidden role="group" aria-label="Compare construction methods">
+          <button type="button" class="mode-btn active" data-mode="advantage" aria-controls="timeline-visual impact-grid" aria-pressed="true">
             <span class="mode-dot" aria-hidden="true"></span>
             The House Delivery System
           </button>
-          <button type="button" class="mode-btn" data-mode="traditional" aria-pressed="false">
+          <button type="button" class="mode-btn" data-mode="traditional" aria-controls="timeline-visual impact-grid" aria-pressed="false">
             <span class="mode-dot" aria-hidden="true"></span>
             Traditional Site Construction
           </button>
         </div>
-        <span class="comparator-hint" id="comparator-summary">3 workstreams run simultaneously after Design Freeze</span>
+        <span class="comparator-hint" id="comparator-summary" role="status" aria-live="polite" aria-atomic="true">3 workstreams run simultaneously after Design Freeze</span>
       </div>
-
-      <!-- Visual Timeline Track -->
-      <div class="timeline-visual" id="timeline-visual">
-        <!-- Populated dynamically by experience.js -->
+<div class="timeline-visual" id="timeline-visual" data-mode="advantage">
+        <div class="tl-header"><span>Project Execution Rhythm</span><span class="tl-badge">Parallel Execution · Compressed On-Site Window</span></div>
+        <p class="timeline-note">Illustrative sequence · not a project schedule</p>
+        <div class="tl-axis" aria-hidden="true"><span>Design</span><span>Release</span><span>Delivery</span><span>Handover</span></div>
+        <div class="tl-tracks">
+          <div class="tl-row"><div class="tl-copy"><span class="tl-label">1. Design &amp; Freeze</span><span class="tl-detail">Lookbook + Fixed Lock</span></div><div class="tl-bar-bg"><div class="tl-bar gold" style="left:0%;width:12%"></div></div></div>
+          <div class="tl-row"><div class="tl-copy"><span class="tl-label">2A. Canadian Steel</span><span class="tl-detail">Automated Fab (Zero Waste)</span></div><div class="tl-bar-bg"><div class="tl-bar emerald" style="left:12%;width:24%"></div></div></div>
+          <div class="tl-row"><div class="tl-copy"><span class="tl-label">2B. Partner Inclusions</span><span class="tl-detail">100% Labeled Kit-of-Parts</span></div><div class="tl-bar-bg"><div class="tl-bar slate" style="left:12%;width:30%"></div></div></div>
+          <div class="tl-row"><div class="tl-copy"><span class="tl-label">2C. Site &amp; Foundation</span><span class="tl-detail">Permits + Cured Slab</span></div><div class="tl-bar-bg"><div class="tl-bar gold" style="left:12%;width:24%"></div></div></div>
+          <div class="tl-row"><div class="tl-copy"><span class="tl-label">3. On-Site Assembly</span><span class="tl-detail">~7-Day Raise + Plug-and-Play Finish</span></div><div class="tl-bar-bg"><div class="tl-bar gold" style="left:36%;width:32%"></div></div></div>
+        </div>
+        <div class="tl-endpoint" aria-hidden="true"><span>Coordinated handover</span></div>
       </div>
-
-      <!-- 4 Municipal Impact Cards -->
-      <div class="impact-grid" id="impact-grid">
-        <!-- Populated dynamically by experience.js -->
+<div class="impact-grid" id="impact-grid">
+        <div class="impact-item"><div class="impact-kicker">Job-Site Waste</div><div class="impact-headline">Near-Zero Scrap</div><p class="impact-detail">Precision-cut in automated factories—no 20-ft containers overflowing with ruined lumber or tile.</p></div>
+        <div class="impact-item"><div class="impact-kicker">Neighborhood Impact</div><div class="impact-headline">~7-Day Frame Raise</div><p class="impact-detail">Just-in-time drops compress months of noisy street staging and framing into days.</p></div>
+        <div class="impact-item"><div class="impact-kicker">Budget &amp; Scope</div><div class="impact-headline">Hard Design Freeze</div><p class="impact-detail">Drawings, finishes, and fixed pricing lock before production starts—eliminating change orders.</p></div>
+        <div class="impact-item"><div class="impact-kicker">Local Workforce</div><div class="impact-headline">Community Ready</div><p class="impact-detail">100% labeled components unlock Indigenous &amp; local crew participation alongside licensed trades.</p></div>
       </div>
     </div>
   </section>
-
-  <!-- HIGH-CONTRAST METRIC BAND -->
-  <section class="metrics-band" aria-label="Key operational benchmarks">
+<section class="metrics-band" aria-label="Key operational benchmarks">
     <div class="metrics-grid">
-      <div class="metric-item reveal">
+      <div class="metric-item">
         <div class="metric-value"><span class="prefix">~</span><span data-count="7">7</span><span class="unit">days</span></div>
         <p class="metric-label">Target structural frame raise on cured foundations</p>
       </div>
-      <div class="metric-item reveal">
+      <div class="metric-item">
         <div class="metric-value"><span data-count="0">0</span><span class="unit">%</span></div>
         <p class="metric-label">On-site structural cutting &amp; dumpster scrap</p>
       </div>
-      <div class="metric-item reveal">
+      <div class="metric-item">
         <div class="metric-value"><span data-count="100">100</span><span class="unit">%</span></div>
         <p class="metric-label">Factory-labeled &amp; sequenced kit-of-parts</p>
       </div>
-      <div class="metric-item reveal">
+      <div class="metric-item">
         <div class="metric-value"><span data-count="35">35</span><span class="unit">+ yrs</span></div>
         <p class="metric-label">Global manufacturing &amp; logistics command</p>
       </div>
     </div>
   </section>
-
-  <!-- THE 6-STAGE SCROLL-DRIVEN JOURNEY -->
-  <section class="journey" id="journey" aria-labelledby="journey-title" tabindex="-1">
+<section class="journey" id="journey" aria-labelledby="journey-title" tabindex="-1">
     <div class="journey-heading">
       <div>
         <p class="eyebrow">From blank lot to keys in hand</p>
@@ -135,8 +137,7 @@
     </nav>
 
     <div class="chapters">
-      <!-- STAGE 01 -->
-      <article class="chapter reveal" id="design" aria-labelledby="design-title">
+<article class="chapter" id="design" aria-labelledby="design-title">
         <div class="stage-marker" aria-hidden="true"><span>01</span></div>
         <div class="editorial-scene">
           <figure class="photo-frame">
@@ -159,14 +160,40 @@
           </div>
         </div>
       </article>
-
-      <!-- STAGE 02 -->
-      <article class="chapter reveal" id="engineering" aria-labelledby="engineering-title">
+<article class="chapter" id="engineering" aria-labelledby="engineering-title">
         <div class="stage-marker" aria-hidden="true"><span>02</span></div>
         <div class="editorial-scene">
-          <figure class="photo-frame engineering-scene">
-            <img src="/advantage/assets/structure.webp" width="1000" height="1000" loading="lazy" alt="A precisely arranged structural frame illustrating the relationship between engineered components">
-            <div class="image-inscription" aria-hidden="true">Engineered in Canada.<br>Locked before production.</div>
+          <figure class="photo-frame engineering-scene drawing-frame">
+            <div class="drawing-meta"><span>02 / Structural elevation</span><span>Illustrative study</span></div>
+            <svg class="cad-elevation" viewBox="0 0 780 620" role="img" aria-labelledby="cad-title cad-description">
+              <title id="cad-title">Architectural CAD elevation</title>
+              <desc id="cad-description">A contemporary home elevation with framing bays, glazing, roof planes, dimension guides and alignment crosshairs. The illustrative drawing locks as the engineering stage progresses.</desc>
+              <defs>
+                <pattern id="cad-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="currentColor" stroke-opacity=".07"/></pattern>
+                <marker id="dimension-tick" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 8L8 2" fill="none" stroke="currentColor"/></marker>
+              </defs>
+              <rect x="30" y="40" width="720" height="510" fill="url(#cad-grid)"/>
+              <g class="cad-guides" fill="none" stroke="currentColor" stroke-width="1">
+                <path d="M75 180H713M75 240H713M75 430H713M110 108V482M290 108V482M670 108V482" stroke-dasharray="4 8"/>
+                <path d="M110 125H670M110 117V133M290 117V133M670 117V133M700 180V430" marker-start="url(#dimension-tick)" marker-end="url(#dimension-tick)"/>
+                <path d="M110 466H290M290 466H670" marker-start="url(#dimension-tick)" marker-end="url(#dimension-tick)"/>
+                <path d="M97 180H123M110 167V193M277 180H303M290 167V193M657 180H683M670 167V193M97 430H123M110 417V443M657 430H683M670 417V443"/>
+              </g>
+              <g class="cad-mass" fill="currentColor" fill-opacity=".04"><path d="M110 240H290V180H670V430H110Z"/></g>
+              <g class="cad-structure" fill="none" stroke="currentColor" stroke-width="2">
+                <path data-draw="0" pathLength="1" d="M86 430H700M110 430V240H290V180H670V430M100 240V225H280V166H682V180H290M290 180V430M110 445H670V430"/>
+                <path data-draw="1" pathLength="1" d="M312 252H650V430H312ZM312 340H650M480 252V430M550 252V430M260 275H282V430H260"/>
+                <path data-draw="2" pathLength="1" stroke-width=".8" d="M124 245V424 M132 245V424 M140 245V424 M148 245V424 M156 245V424 M164 245V424 M172 245V424 M180 245V424 M188 245V424 M196 245V424 M204 245V424 M212 245V424 M220 245V424 M228 245V424 M236 245V424 M244 245V424 M252 245V424 M326 266V424 M380 266V424 M434 266V424 M488 266V424 M542 266V424 M596 266V424 M300 195H658M300 207H658M312 260H650M312 420H650"/>
+              </g>
+              <g class="cad-annotations" fill="currentColor">
+                <text x="390" y="110" text-anchor="middle">COORDINATED STRUCTURAL GRID</text>
+                <text x="200" y="490" text-anchor="middle">FRAME BAY A</text><text x="480" y="490" text-anchor="middle">FRAME BAY B</text>
+                <text x="110" y="155">A</text><text x="290" y="155">B</text><text x="670" y="155">C</text>
+                <text x="110" y="535">CANADIAN ENGINEERING / FABRICATION RELEASE</text>
+              </g>
+            </svg>
+            <div class="cad-lock"><span class="lock-glyph" aria-hidden="true">✓</span><span>DESIGN FREEZE LOCKED · TOLERANCE ±1.5MM</span></div>
+            <div class="image-inscription">Engineered in Canada.<br>Locked before production.</div>
             <figcaption>Illustrative precision structural system</figcaption>
           </figure>
           <div class="chapter-copy">
@@ -185,9 +212,9 @@
           </div>
         </div>
       </article>
-
-      <!-- STAGE 03: THE BOOM! CONVERGENCE CLIMAX -->
-      <article class="chapter parallel-chapter reveal" id="parallel" aria-labelledby="parallel-title">
+<article class="chapter parallel-chapter" id="parallel" aria-labelledby="parallel-title">
+        <div class="parallel-sequence">
+        <div class="parallel-stage">
         <div class="stage-marker active-glow" aria-hidden="true"><span>03</span></div>
 
         <div class="parallel-heading">
@@ -197,9 +224,7 @@
           </div>
           <p>While the foundation is poured in Canada,<br class="desktop-break"> the entire structure and interior kit are already being manufactured.<br><span>Different locations. One master clock.</span></p>
         </div>
-
-        <!-- Top Splitter Circuit -->
-        <div class="circuit-splitter" aria-hidden="true">
+<div class="circuit-splitter" aria-hidden="true">
           <svg viewBox="0 0 1200 76" preserveAspectRatio="none">
             <path class="circuit-base" d="M600 0 V24 Q600 38 580 38 H220 Q200 38 200 54 V76 M600 0 V76 M600 24 Q600 38 620 38 H980 Q1000 38 1000 54 V76"/>
             <path class="circuit-live" id="split-path" pathLength="1" d="M600 0 V24 Q600 38 580 38 H220 Q200 38 200 54 V76 M600 0 V76 M600 24 Q600 38 620 38 H980 Q1000 38 1000 54 V76"/>
@@ -208,8 +233,7 @@
         </div>
 
         <div class="stream-grid">
-          <!-- TRACK A -->
-          <section class="stream-panel" aria-labelledby="stream-structure-title">
+<section class="stream-panel" data-track="0" aria-labelledby="stream-structure-title">
             <div class="stream-media">
               <img src="/advantage/assets/structure.webp" width="1000" height="1000" loading="lazy" alt="Canadian structural frame illustrating precision-engineered components">
               <div class="stream-shade"></div>
@@ -218,16 +242,10 @@
             <div class="stream-body">
               <h4 id="stream-structure-title">Canadian Automated<br><em>Steel Frame</em></h4>
               <p>Near-full automation fabricates the light-gauge steel structural frame in Canada to exact digital tolerances.</p>
-              <ul>
-                <li>Precision-cut in the factory with virtually zero wastage</li>
-                <li>Every structural member labeled &amp; sequenced for assembly</li>
-                <li>Scheduled for just-in-time arrival as the foundation cures</li>
-              </ul>
+              <div class="stream-telemetry"><span class="telemetry-light" aria-hidden="true"></span><span>FABRICATING</span><span class="telemetry-meter" aria-hidden="true"></span></div>
             </div>
           </section>
-
-          <!-- TRACK B -->
-          <section class="stream-panel" aria-labelledby="stream-inclusions-title">
+<section class="stream-panel" data-track="1" aria-labelledby="stream-inclusions-title">
             <div class="stream-media">
               <img src="/advantage/assets/manufacturing.webp" width="632" height="364" loading="lazy" alt="Illustrative automated cabinetry manufacturing line">
               <div class="stream-shade"></div>
@@ -236,16 +254,10 @@
             <div class="stream-body">
               <h4 id="stream-inclusions-title">Precision-Cut<br><em>Inclusions Package</em></h4>
               <p>Automated partner factories produce windows, insulation, cabinetry, flooring, and finishes to picture-perfect spec.</p>
-              <ul>
-                <li>Factory-finished components with zero job-site scrap</li>
-                <li>100% labeled &amp; kitted in exact installation order</li>
-                <li>Logistics timed to land the moment the frame stands up</li>
-              </ul>
+              <div class="stream-telemetry"><span class="telemetry-light" aria-hidden="true"></span><span>KITTING &amp; QA</span><span class="telemetry-meter" aria-hidden="true"></span></div>
             </div>
           </section>
-
-          <!-- TRACK C -->
-          <section class="stream-panel" aria-labelledby="stream-site-title">
+<section class="stream-panel" data-track="2" aria-labelledby="stream-site-title">
             <div class="stream-media">
               <img src="/advantage/assets/site.webp" width="1000" height="667" loading="lazy" alt="Prepared residential foundations with site equipment and Canadian mountain scenery">
               <div class="stream-shade"></div>
@@ -254,32 +266,44 @@
             <div class="stream-body">
               <h4 id="stream-site-title">Site Prep, Permits<br><em>&amp; Foundation</em></h4>
               <p>Qualified Canadian general contractors and licensed trades prepare the land while factories run off-site.</p>
-              <ul>
-                <li>Municipal permitting, servicing, and site clearing</li>
-                <li>Foundation poured with rough-in plumbing &amp; electrical</li>
-                <li>Cured and ready on schedule to receive the frame</li>
-              </ul>
+              <div class="stream-telemetry"><span class="telemetry-light" aria-hidden="true"></span><span>SLAB CURING</span><span class="telemetry-meter" aria-hidden="true"></span></div>
             </div>
           </section>
         </div>
-
-        <!-- Bottom Convergence Circuit -->
-        <div class="connection-scene" aria-hidden="true">
+<div class="connection-scene" aria-hidden="true">
           <svg viewBox="0 0 1200 100" preserveAspectRatio="none">
             <path class="circuit-base" d="M200 0 V28 Q200 50 228 50 H572 Q600 50 600 76 V100 M600 0 V100 M1000 0 V28 Q1000 50 972 50 H628 Q600 50 600 76"/>
             <path class="circuit-live" id="merge-path" pathLength="1" d="M200 0 V28 Q200 50 228 50 H572 Q600 50 600 76 V100 M600 0 V100 M1000 0 V28 Q1000 50 972 50 H628 Q600 50 600 76"/>
           </svg>
-          <span class="convergence-node" id="convergence-node"></span>
+          <span class="convergence-node" id="convergence-node"><span class="node-pulse"></span></span>
         </div>
 
         <div class="coordination-caption">
           <span>All three tracks snap together on site at Stage 04</span>
-          <button type="button" id="replay" class="quiet-button">Replay pulse</button>
+        </div>
+
+        <p class="sequence-note">Illustrative process sequence</p>
+        </div>
+        </div>
+        <div class="stream-notes">
+<section class="stream-detail" aria-labelledby="stream-structure-title"><span class="eyebrow">Track A</span><ul>
+                <li>Precision-cut in the factory with virtually zero wastage</li>
+                <li>Every structural member labeled &amp; sequenced for assembly</li>
+                <li>Scheduled for just-in-time arrival as the foundation cures</li>
+              </ul></section>
+<section class="stream-detail" aria-labelledby="stream-inclusions-title"><span class="eyebrow">Track B</span><ul>
+                <li>Factory-finished components with zero job-site scrap</li>
+                <li>100% labeled &amp; kitted in exact installation order</li>
+                <li>Logistics timed to land the moment the frame stands up</li>
+              </ul></section>
+<section class="stream-detail" aria-labelledby="stream-site-title"><span class="eyebrow">Track C</span><ul>
+                <li>Municipal permitting, servicing, and site clearing</li>
+                <li>Foundation poured with rough-in plumbing &amp; electrical</li>
+                <li>Cured and ready on schedule to receive the frame</li>
+              </ul></section>
         </div>
       </article>
-
-      <!-- STAGE 04 -->
-      <article class="chapter reveal" id="assembly" aria-labelledby="assembly-title">
+<article class="chapter" id="assembly" aria-labelledby="assembly-title">
         <div class="stage-marker" aria-hidden="true"><span>04</span></div>
         <div class="editorial-scene">
           <figure class="photo-frame">
@@ -304,13 +328,43 @@
           </div>
         </div>
       </article>
-
-      <!-- STAGE 05 -->
-      <article class="chapter reveal" id="completion" aria-labelledby="completion-title">
+<article class="chapter" id="completion" aria-labelledby="completion-title">
         <div class="stage-marker" aria-hidden="true"><span>05</span></div>
         <div class="editorial-scene">
-          <figure class="photo-frame">
-            <img src="/advantage/assets/interior.webp" width="1024" height="683" loading="lazy" alt="Completed living spaces with coordinated timber cabinetry, stone surfaces and warm lighting">
+          <figure class="photo-frame drawing-frame kit-scene">
+            <div class="drawing-meta"><span>05 / Sequenced inclusions</span><span>Installation order</span></div>
+            <svg class="kit-matrix" viewBox="0 0 780 640" role="img" aria-labelledby="kit-title kit-description">
+              <title id="kit-title">Sequenced kit-of-parts matrix</title>
+              <desc id="kit-description">Four numbered interior modules align with their installation positions: wall systems, glazing, millwork and MEP. The modules assemble in numbered order as the page scrolls.</desc>
+              <g class="kit-datums" fill="none" stroke="currentColor" stroke-width="1">
+                <path d="M80 90H700V530H80ZM390 90V530M80 310H700" stroke-dasharray="4 8"/>
+                <path d="M68 90H92M80 78V102M688 90H712M700 78V102M68 530H92M80 518V542M688 530H712M700 518V542"/>
+                <path d="M235 560V590H545V560M390 590V610"/>
+              </g>
+              <g class="kit-module" data-module="0" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path class="module-surface" d="M138 177L255 135L330 168L214 212Z"/>
+                <path d="M138 177V265L214 300V212M214 300L330 255V168M156 185V273M180 196V284M238 204V290M268 192V279M300 180V267M138 245L214 280L330 235"/>
+                <text x="110" y="125">01</text>
+              </g>
+              <g class="kit-module" data-module="1" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path class="module-surface" d="M448 177L568 135L642 168L522 212Z"/>
+                <path d="M448 177V265L522 300V212M522 300L642 255V168M459 191V256L510 281V219ZM535 217V279L628 244V182ZM581 200V261"/>
+                <text x="420" y="125">02</text>
+              </g>
+              <g class="kit-module" data-module="2" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path class="module-surface" d="M138 397L255 355L330 388L214 432Z"/>
+                <path d="M138 397V478L214 511V432M214 511L330 469V388M214 458L330 414M214 484L330 440M250 420V498M292 403V483M154 408V474L198 494V427Z"/>
+                <path d="M265 440L277 435M307 425L318 421M265 467L277 462M307 452L318 448"/>
+                <text x="110" y="345">03</text>
+              </g>
+              <g class="kit-module" data-module="3" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path class="module-surface" d="M448 397L568 355L642 388L522 432Z"/>
+                <path d="M448 397V478L522 511V432M522 511L642 469V388M464 421L494 434V471L507 477M538 446L624 414M538 468L624 436M550 441V490M582 430V478M612 419V467"/>
+                <circle cx="479" cy="445" r="8"/><path d="M471 445H487M479 437V453"/>
+                <text x="420" y="345">04</text>
+              </g>
+            </svg>
+            <ol class="kit-key"><li>01 WALL SYSTEMS</li><li>02 GLAZING</li><li>03 MILLWORK</li><li>04 MEP</li></ol>
             <figcaption>Architectural inspiration · finishes vary by specification</figcaption>
           </figure>
           <div class="chapter-copy">
@@ -329,9 +383,7 @@
           </div>
         </div>
       </article>
-
-      <!-- STAGE 06 -->
-      <article class="chapter reveal" id="occupancy" aria-labelledby="occupancy-title">
+<article class="chapter" id="occupancy" aria-labelledby="occupancy-title">
         <div class="stage-marker" aria-hidden="true"><span>06</span></div>
         <div class="editorial-scene">
           <figure class="photo-frame">
@@ -358,9 +410,7 @@
 
     <p class="qualification journey-footnote">Qualified timing note: Workstream concurrency and ~7-day structural frame targets depend on project design, site access, weather, permitting, and local readiness. Structural assembly is distinct from full interior completion and occupancy.</p>
   </section>
-
-  <!-- FOUNDER & NATIONAL PLATFORM -->
-  <section class="perspective section-pad" aria-labelledby="perspective-title">
+<section class="perspective section-pad" aria-labelledby="perspective-title">
     <div class="perspective-top">
       <p class="eyebrow dark-eyebrow">The intelligence behind the delivery</p>
       <div class="experience-badge">
@@ -376,16 +426,14 @@
       </div>
     </div>
   </section>
-
-  <!-- MUNICIPAL & COMMUNITY SCALE VISUALIZER -->
-  <section class="scale-section section-pad" aria-labelledby="scale-title">
+<section class="scale-section section-pad" aria-labelledby="scale-title">
     <div class="scale-intro">
       <p class="eyebrow dark-eyebrow">Built to scale with your community</p>
       <h2 id="scale-title">One pilot home.<br><em>Or five hundred.</em></h2>
       <p>Start with a single infill residence or laneway home to validate the process—then scale seamlessly across phased developments of 20, 50, 100, or 500+ homes using the exact same supply chain.</p>
     </div>
     <div class="scale-study">
-      <div class="scale-art" id="scale-art" aria-hidden="true"></div>
+      <div class="scale-art" id="scale-art" aria-hidden="true"><svg viewBox="0 0 175 78" xmlns="http://www.w3.org/2000/svg"><g transform="translate(0 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(25 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(50 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(75 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(100 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(125 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(150 0)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(0 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(25 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(50 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(75 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(100 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(125 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(150 26)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(0 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(25 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(50 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(75 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(100 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g><g transform="translate(125 52)"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g></svg></div>
       <div class="scale-reading">
         <strong id="scale-number">20</strong>
         <div>
@@ -393,7 +441,7 @@
           <p class="scale-sub" id="scale-desc">Ideal for municipal workforce housing, multi-lot infill, or initial First Nations community rollouts.</p>
         </div>
       </div>
-      <div class="scale-controls" role="group" aria-label="Explore project scale">
+      <div class="scale-controls" hidden role="group" aria-label="Explore project scale">
         <button type="button" data-scale="1" aria-pressed="false">1 <span>home</span></button>
         <button type="button" data-scale="20" aria-pressed="true">20</button>
         <button type="button" data-scale="50" aria-pressed="false">50</button>
@@ -404,11 +452,8 @@
       <p id="scale-status" class="sr-only" role="status"></p>
     </div>
   </section>
-
-  <!-- CALL TO ACTION -->
-  <section class="conversation" id="conversation" aria-labelledby="conversation-title">
-    <img src="/advantage/assets/belonging.webp" width="1200" height="800" alt="A warmly lit home beside a quiet lake, surrounded by evergreen trees" loading="lazy">
-    <div class="conversation-shade"></div>
+<section class="conversation" id="conversation" aria-labelledby="conversation-title">
+    <svg class="conversation-draft" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="currentColor"><path d="M100 630V300L490 150L1050 290V640L620 760ZM100 300L620 440L1050 290M620 440V760M490 150V472L1050 640M100 630L490 472L620 507"/><path d="M160 316V605M230 335V579M300 354V553M370 373V527M440 392V501M690 416V739M760 391V719M830 367V699M900 343V680M970 318V660M100 460L620 600L1050 450"/><path d="M40 680L620 830L1130 670M40 280L490 90L1130 255M490 50V150M620 760V870" stroke-dasharray="5 10"/></g></svg>
     <div class="conversation-content">
       <p class="eyebrow">Across Canada · Grounded in Community</p>
       <h2 id="conversation-title">A place to live.<br><em>A future to build.</em></h2>
