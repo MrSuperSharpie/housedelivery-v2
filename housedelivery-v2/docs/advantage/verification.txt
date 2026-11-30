@@ -1,0 +1,11 @@
+PASS 1440×1000: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS 1920×1080: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS 768×1024: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS 390×844: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS 320×740: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS 844×390: six stages, previous/next/restart, three workstreams, pause/resume/replay, disclosures, five scales, images, contact, no overflow or browser errors
+PASS reduced motion: static connections, no transitions, six-stage navigation available
+PASS no JavaScript: all six stages and three workstreams readable, native disclosures, anchor navigation, static scale study and contact
+PASS keyboard: skip link, chapter activation, persistent focus, workstreams and scale controls
+PASS direct links: selected chapter survives reload
+PASS preview HTML exactly matches the prerendered Next.js /advantage route

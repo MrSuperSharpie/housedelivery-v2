@@ -1,0 +1,62 @@
+[
+  {
+    "width": 1440,
+    "stage": "design",
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "stage": "engineering",
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "stage": "parallel",
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "stage": "assembly",
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "stage": "completion",
+    "violations": []
+  },
+  {
+    "width": 1440,
+    "stage": "occupancy",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "design",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "engineering",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "parallel",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "assembly",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "completion",
+    "violations": []
+  },
+  {
+    "width": 390,
+    "stage": "occupancy",
+    "violations": []
+  }
+]
