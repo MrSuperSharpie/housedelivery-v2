@@ -2,261 +2,205 @@
   'use strict';
 
   const root = document.documentElement;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const desktop = matchMedia('(min-width: 1101px)');
-  const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
-  const range = (value, start, end) => clamp((value - start) / (end - start));
-  const ease = (value) => 1 - Math.pow(1 - clamp(value), 3);
   const select = (selector) => document.querySelector(selector);
   const all = (selector) => [...document.querySelectorAll(selector)];
-  const chapters = all('.chapter');
-  const stageLinks = all('[data-stage]');
+  const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
+  const range = (value, start, end) => clamp((value - start) / (end - start));
+  const lerp = (start, end, progress) => start + (end - start) * progress;
+  const ease = (value) => 1 - Math.pow(1 - clamp(value), 3);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const desktop = matchMedia('(min-width: 1101px)');
   const nav = select('.stage-nav');
+  const stageLinks = all('[data-stage]');
+  const chapters = all('.chapter');
   const journey = select('#journey');
-  const progressBar = select('#journey-progress-bar');
-  const sequence = select('.parallel-sequence');
-  const stage = select('.parallel-stage');
-  const splitPath = select('#split-path');
-  const mergePath = select('#merge-path');
-  const node = select('#convergence-node');
-  const tracks = all('[data-track]');
-  const cadPaths = all('[data-draw]');
-  const cadLock = select('.cad-lock');
-  const modules = all('[data-module]');
+  const journeyProgress = select('#journey-progress-bar');
   const hero = select('.hero');
-  const sections = [...new Set(all('main > section, .chapter'))];
+  const engineering = select('#engineering');
+  const completion = select('#completion');
+  const cadPaths = all('[data-draw]');
+  const stamp = select('.freeze-stamp');
+  const kitParts = all('[data-module] svg');
+  const sections = all('main > section, .journey > section');
   const bounds = new Map();
   let frame = 0;
   let needsMeasure = true;
-  let viewportHeight = innerHeight;
-  let railHeight = 66;
+  let viewHeight = innerHeight;
+  let railHeight = 64;
   let activeStage = '';
 
-  const COMPARATOR_DATA = {
-    advantage: {
-      summary: '3 workstreams run simultaneously after Design Freeze',
-      badgeText: 'Parallel Execution · Compressed On-Site Window',
-      badgeClass: 'fast',
-      tracks: [
-        { label: '1. Design & Freeze', left: '0%', width: '24%', text: 'Lookbook + Fixed Lock', cls: 'gold' },
-        { label: '2A. Canadian Steel', left: '24%', width: '36%', text: 'Automated Fab (Zero Waste)', cls: 'emerald' },
-        { label: '2B. Partner Inclusions', left: '24%', width: '44%', text: '100% Labeled Kit-of-Parts', cls: 'slate' },
-        { label: '2C. Site & Foundation', left: '24%', width: '36%', text: 'Permits + Cured Slab', cls: 'gold' },
-        { label: '3. On-Site Assembly', left: '60%', width: '40%', text: '~7-Day Raise + Plug-and-Play Finish', cls: 'gold' }
-      ],
-      impacts: [
-        {
-          kicker: 'Job-Site Waste',
-          headline: 'Near-Zero Scrap',
-          detail: 'Precision-cut in automated factories—no 20-ft containers overflowing with ruined lumber or tile.',
-          warn: false
-        },
-        {
-          kicker: 'Neighborhood Impact',
-          headline: '~7-Day Frame Raise',
-          detail: 'Just-in-time drops compress months of noisy street staging and framing into days.',
-          warn: false
-        },
-        {
-          kicker: 'Budget & Scope',
-          headline: 'Hard Design Freeze',
-          detail: 'Drawings, finishes, and fixed pricing lock before production starts—eliminating change orders.',
-          warn: false
-        },
-        {
-          kicker: 'Local Workforce',
-          headline: 'Community Ready',
-          detail: '100% labeled components unlock Indigenous & local crew participation alongside licensed trades.',
-          warn: false
-        }
-      ]
-    },
+  const comparisonSequence = select('.comparison-sequence');
+  const comparisonStage = select('.comparison-stage');
+  const timeline = select('#timeline-visual');
+  const bars = all('.timeline-bar');
+  const modeButtons = all('.mode-switch [data-mode]');
+  const followButton = select('#follow-scroll');
+  const comparisonState = select('#comparison-state');
+  const finishLabel = select('.timeline-finish span');
+  const comparisonStatus = select('#comparison-status');
+  const impactItems = all('#impact-grid strong');
+  const impactAnimations = new Map();
+  const sequential = [[0, 15], [39, 23], [62, 22], [15, 24], [84, 16]];
+  const parallel = [[0, 14], [14, 28], [14, 34], [14, 28], [42, 27]];
+  const comparisonCopy = {
     traditional: {
-      summary: 'Every phase waits in line—multiplying delays and site waste',
-      badgeText: 'Sequential Bottlenecks · Extended Disruption',
-      badgeClass: 'slow',
-      tracks: [
-        { label: '1. Drawings & Bids', left: '0%', width: '22%', text: 'Open-Ended Specs', cls: 'lag' },
-        { label: '2. Site & Foundation', left: '22%', width: '20%', text: 'Weather & Permit Waits', cls: 'lag' },
-        { label: '3. Stick Framing', left: '42%', width: '24%', text: 'On-Site Cutting + Dumpsters', cls: 'lag' },
-        { label: '4. Windows & Finishes', left: '66%', width: '22%', text: 'Supply & Trade Backlogs', cls: 'lag' },
-        { label: '5. Rework & Handover', left: '88%', width: '12%', text: 'Change Orders', cls: 'lag' }
-      ],
-      impacts: [
-        {
-          kicker: 'Job-Site Waste',
-          headline: 'Heavy Dumpster Waste',
-          detail: 'Raw materials cut on site create overflowing waste bins, damaged stock, and haul-away fees.',
-          warn: true
-        },
-        {
-          kicker: 'Neighborhood Impact',
-          headline: 'Months of Disruption',
-          detail: 'Prolonged framing noise, staging congestion, and exposed open-air construction.',
-          warn: true
-        },
-        {
-          kicker: 'Budget & Scope',
-          headline: 'Mid-Build Escalations',
-          detail: 'Unresolved details lead to late substitutions, cost overruns, and schedule drift.',
-          warn: true
-        },
-        {
-          kicker: 'Local Workforce',
-          headline: 'Severe Trade Bottlenecks',
-          detail: 'Complex field fabrication depends entirely on scarce specialized framing crews.',
-          warn: true
-        }
-      ]
+      headline: 'One at a time.',
+      impacts: ['Every phase waits in line.', 'More cutting. More site waste.', 'Delays ripple through the build.'],
+      description: 'Traditional construction: each phase waits for the previous phase. Illustrative sequence, not a project schedule.'
+    },
+    advantage: {
+      headline: 'All at once.',
+      impacts: ['Three tracks. One clock.', 'Precisely made. Ready to fit.', 'Less disruption. More possibility.'],
+      description: 'House Delivery: three workstreams begin together after Design Freeze. Illustrative sequence, not a project schedule.'
     }
   };
+  let manualMode = null;
+  let renderedMode = 'advantage';
+  let renderedMix = -1;
 
-  const comparator = select('#timeline-visual');
-  const modeButtons = all('[data-mode].mode-btn');
-  const timelineRows = all('.tl-row');
-  const impactCards = all('.impact-item');
-  const summary = select('#comparator-summary');
-  const timelineBadge = select('.tl-badge');
-  const timelineFinish = select('.tl-endpoint span');
-  const impactAnimations = new Map();
-  const parallelGeometry = [[0, 12], [12, 24], [12, 30], [12, 24], [36, 32]];
-  let currentMode = 'advantage';
-
-  function renderComparator(mode, animate = true) {
-    const data = COMPARATOR_DATA[mode];
-    if (!data || !comparator) return;
-    if (animate && currentMode === mode) return;
-    currentMode = mode;
-    comparator.dataset.mode = mode;
-    comparator.style.setProperty('--finish', mode === 'advantage' ? '68%' : '100%');
-    modeButtons.forEach((button) => {
-      const selected = button.dataset.mode === mode;
-      button.setAttribute('aria-pressed', String(selected));
-      button.classList.toggle('active', selected);
-    });
-    if (summary) summary.textContent = data.summary;
-    if (timelineBadge) timelineBadge.textContent = data.badgeText;
-    if (timelineFinish) timelineFinish.textContent = mode === 'advantage' ? 'Coordinated handover' : 'Sequential handover';
-    timelineRows.forEach((row, index) => {
-      const item = data.tracks[index];
-      if (!item) return;
-      row.querySelector('.tl-label').textContent = item.label;
-      row.querySelector('.tl-detail').textContent = item.text;
-      const bar = row.querySelector('.tl-bar');
-      const geometry = parallelGeometry[index];
-      bar.className = `tl-bar ${item.cls}`;
-      bar.style.left = mode === 'advantage' ? `${geometry[0]}%` : item.left;
-      bar.style.width = mode === 'advantage' ? `${geometry[1]}%` : item.width;
-    });
-    impactCards.forEach((card, index) => {
-      const item = data.impacts[index];
-      if (!item) return;
-      impactAnimations.get(card)?.cancel();
-      card.classList.toggle('warn', item.warn);
-      card.querySelector('.impact-kicker').textContent = item.kicker;
-      card.querySelector('.impact-headline').textContent = item.headline;
-      card.querySelector('.impact-detail').textContent = item.detail;
-      if (animate && !reduced.matches && typeof card.animate === 'function') {
-        const animation = card.animate(
-          [{ transform: 'translateY(12px)', opacity: .45 }, { transform: 'translateY(0)', opacity: 1 }],
-          { duration: 650, delay: index * 45, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
-        );
-        impactAnimations.set(card, animation);
-        animation.onfinish = () => impactAnimations.delete(card);
-      }
-    });
-    needsMeasure = true;
-    schedule();
+  function updateComparison(mix, automatic) {
+    if (!timeline) return;
+    const mode = mix >= .5 ? 'advantage' : 'traditional';
+    timeline.classList.toggle('is-scrubbing', automatic);
+    if (Math.abs(mix - renderedMix) > .0001) {
+      bars.forEach((bar, index) => {
+        bar.style.left = `${lerp(sequential[index][0], parallel[index][0], mix).toFixed(3)}%`;
+        bar.style.width = `${lerp(sequential[index][1], parallel[index][1], mix).toFixed(3)}%`;
+      });
+      timeline.style.setProperty('--finish', `${lerp(100, 69, mix).toFixed(3)}%`);
+      renderedMix = mix;
+    }
+    modeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+    if (mode !== renderedMode) {
+      const copy = comparisonCopy[mode];
+      renderedMode = mode;
+      if (comparisonState) comparisonState.textContent = copy.headline;
+      if (finishLabel) finishLabel.textContent = mode === 'advantage' ? 'One coordinated handover' : 'Sequential handover';
+      timeline.setAttribute('aria-label', copy.description);
+      impactItems.forEach((item, index) => {
+        impactAnimations.get(item)?.cancel();
+        item.textContent = copy.impacts[index];
+        if (!reduced.matches && typeof item.animate === 'function') {
+          const animation = item.animate(
+            [{ transform: 'translateY(6px)', opacity: .6 }, { transform: 'translateY(0)', opacity: 1 }],
+            { duration: 450, delay: index * 40, easing: 'cubic-bezier(.16,1,.3,1)' }
+          );
+          impactAnimations.set(item, animation);
+          animation.onfinish = () => impactAnimations.delete(item);
+        }
+      });
+    }
   }
 
-  modeButtons.forEach((button) => button.addEventListener('click', () => renderComparator(button.dataset.mode)));
+  modeButtons.forEach((button) => button.addEventListener('click', () => {
+    manualMode = button.dataset.mode;
+    if (followButton) followButton.hidden = reduced.matches;
+    if (comparisonStatus) comparisonStatus.textContent = `${button.textContent}. ${comparisonCopy[manualMode].impacts.join(' ')}`;
+    schedule();
+  }));
+  followButton?.addEventListener('click', () => {
+    manualMode = null;
+    followButton.hidden = true;
+    if (comparisonStatus) comparisonStatus.textContent = 'The comparison now follows your progress through the story.';
+    schedule();
+  });
   const modeSwitch = select('.mode-switch');
   if (modeSwitch) modeSwitch.hidden = false;
-  renderComparator('advantage', false);
 
-  const SCALE_NOTES = {
-    1: {
-      headline: 'home · Single infill, laneway, or pilot residence',
-      desc: 'Validate permitting, neighborhood assembly speed, and build quality on a single lot before scaling.'
-    },
-    20: {
-      headline: 'homes · Neighborhood pocket or phase one',
-      desc: 'Ideal for municipal workforce housing, multi-lot infill, or initial First Nations community rollouts.'
-    },
-    50: {
-      headline: 'homes · Multi-street community development',
-      desc: 'Staggered factory releases keep site crews moving continuously with predictable monthly handovers.'
-    },
-    100: {
-      headline: 'homes · Master-planned neighborhood rollout',
-      desc: 'Dedicated production slots and sequenced logistics eliminate the supply bottlenecks of traditional builds.'
-    },
-    500: {
-      headline: 'homes · Regional or multi-nation housing program',
-      desc: 'Repeatable kit-of-parts manufacturing scales across multiple sites and jurisdictions simultaneously.'
-    }
+  const engineSequence = select('.parallel-sequence');
+  const engineStage = select('.parallel-stage');
+  const splitPath = select('#split-path');
+  const mergePath = select('#merge-path');
+  const clockPath = select('#clock-progress');
+  const convergence = select('#convergence-node');
+  const enginePhase = select('#engine-phase');
+  const engineTracks = all('[data-track]');
+  let phaseLabel = '';
+
+  const scaleNotes = {
+    1: { headline: 'One home. A considered beginning.', description: 'A pilot infill or laneway residence to validate the process, align local teams, and establish a shared starting point.' },
+    20: { headline: 'A neighbourhood begins.', description: 'A considered first phase for community housing, workforce homes, or a coordinated infill program.' },
+    50: { headline: 'Momentum, across a community.', description: 'Sequenced releases support a larger development, with production and local site teams working to the same plan.' },
+    100: { headline: 'A shared vision, at scale.', description: 'A phased neighbourhood rollout coordinates infrastructure, factory production, and local construction capacity.' },
+    500: { headline: 'A regional housing ambition.', description: 'The same kit-of-parts system scales across multiple sites and jurisdictions, with delivery tailored to each community.' }
   };
-
   const scaleButtons = all('[data-scale]');
   const scaleArt = select('#scale-art');
   const scaleNumber = select('#scale-number');
+  const scaleUnit = select('#scale-unit');
   const scaleLabel = select('#scale-label');
   const scaleDescription = select('#scale-desc');
   const scaleStatus = select('#scale-status');
 
-  function drawScale(count, announce = true) {
-    const meta = SCALE_NOTES[count];
-    if (!meta) return;
-    const columns = Math.ceil(Math.sqrt(count * 1.85));
-    const rows = Math.ceil(count / columns);
-    const units = Array.from({ length: count }, (_, index) => {
-      const x = (index % columns) * 25;
-      const y = Math.floor(index / columns) * 26;
-      return `<g transform="translate(${x} ${y})"><path d="M2 11L12 3L22 11V23H2Z" fill="#141518" stroke="#C5A467" stroke-width=".85"/><path d="M9 23V16H15V23" fill="none" stroke="#C5A467" stroke-width=".85"/></g>`;
-    }).join('');
-    if (scaleArt) scaleArt.innerHTML = `<svg viewBox="0 0 ${columns * 25} ${rows * 26}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${units}</svg>`;
-    if (scaleNumber) scaleNumber.textContent = count === 500 ? '500+' : String(count);
-    if (scaleLabel) scaleLabel.textContent = meta.headline;
-    if (scaleDescription) scaleDescription.textContent = meta.desc;
-    scaleButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.scale) === count)));
-    if (announce && scaleStatus) scaleStatus.textContent = `${count === 500 ? '500 or more' : count} ${meta.headline}`;
-    needsMeasure = true;
-    schedule();
+  function scaleSvg(count) {
+    const columns = Math.ceil(Math.sqrt(count * 1.2));
+    const points = Array.from({ length: count }, (_, index) => {
+      const col = index % columns;
+      const row = Math.floor(index / columns);
+      const u = col + Math.floor(col / 5) * .6;
+      const v = row + Math.floor(row / 5) * .6;
+      return { x: (u - v) * 26, y: (u + v) * 14 };
+    });
+    const minX = Math.min(...points.map((p) => p.x)) - 32;
+    const maxX = Math.max(...points.map((p) => p.x)) + 32;
+    const maxY = Math.max(...points.map((p) => p.y)) + 38;
+    const units = points.map((p) => `<g class="home-unit" transform="translate(${p.x} ${p.y})"><use href="#community-home"/></g>`).join('');
+    return `<svg viewBox="${minX} -38 ${maxX - minX} ${maxY + 38}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><g id="community-home" stroke="#6d6e62" stroke-width=".55" stroke-linejoin="round"><path d="M-23 9L0-3L23 9L0 21Z" fill="#d5cebe" stroke-opacity=".35"/><path d="M-12-4L0 2V17L-12 11Z" fill="#d4d0c4"/><path d="M0 2L16-6V9L0 17Z" fill="#aea88f"/><path d="M-12-4L4-12L16-6L0 2Z" fill="#222827" stroke="#222827"/><path d="M3 5L7 3V10L3 12Z" fill="#c5a467" stroke="none"/><path d="M10 2L13 .5V5L10 6.5ZM-9 0L-4 2.5V6L-9 3.5Z" fill="#f4f1ea" stroke="none"/></g></defs>${units}</svg>`;
   }
 
+  function drawScale(count, announce = true) {
+    const data = scaleNotes[count];
+    if (!data) return;
+    if (scaleArt) scaleArt.innerHTML = scaleSvg(count);
+    if (scaleNumber) scaleNumber.textContent = count === 500 ? '500+' : String(count);
+    if (scaleUnit) scaleUnit.textContent = count === 1 ? 'home' : 'homes';
+    if (scaleLabel) scaleLabel.textContent = data.headline;
+    if (scaleDescription) scaleDescription.textContent = data.description;
+    scaleButtons.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.scale) === count)));
+    if (announce && scaleStatus) scaleStatus.textContent = `${count === 500 ? '500 or more' : count} ${count === 1 ? 'home' : 'homes'}. ${data.headline} ${data.description}`;
+    refresh();
+  }
   scaleButtons.forEach((button) => button.addEventListener('click', () => drawScale(Number(button.dataset.scale))));
   const scaleControls = select('.scale-controls');
   if (scaleControls) scaleControls.hidden = false;
   drawScale(20, false);
 
   function measure() {
-    viewportHeight = innerHeight;
-    const measuredRail = nav ? nav.getBoundingClientRect().height : 0;
+    viewHeight = innerHeight;
+    const measuredRail = nav?.getBoundingClientRect().height ?? 0;
     if (measuredRail !== railHeight) {
       railHeight = measuredRail;
-      root.style.setProperty('--rail-height', `${railHeight}px`);
+      root.style.setProperty('--rail', `${railHeight}px`);
     }
-    if (sequence && stage) {
-      const fits = stage.getBoundingClientRect().height + railHeight + 8 <= viewportHeight;
-      sequence.classList.toggle('is-pinned', desktop.matches && !reduced.matches && fits);
-    }
+    [[comparisonSequence, comparisonStage, 0], [engineSequence, engineStage, railHeight]].forEach(([wrapper, inner, inset]) => {
+      if (!wrapper || !inner) return;
+      const fits = inner.getBoundingClientRect().height + inset + 8 <= viewHeight;
+      wrapper.classList.toggle('is-pinned', desktop.matches && !reduced.matches && fits);
+    });
     const y = scrollY;
-    const elements = [...new Set([...sections, sequence, nav, stage].filter(Boolean))];
-    elements.forEach((element) => {
+    [...new Set([...sections, journey, comparisonSequence, comparisonStage, engineSequence, engineStage].filter(Boolean))].forEach((element) => {
       const rect = element.getBoundingClientRect();
       bounds.set(element, { top: rect.top + y, height: rect.height });
     });
     needsMeasure = false;
   }
 
-  function progressFor(element, y) {
+  function sectionProgress(element, y) {
     const rect = bounds.get(element);
     if (!rect) return 0;
-    return clamp((y + viewportHeight * .85 - rect.top) / Math.max(1, rect.height + viewportHeight * .15));
+    return clamp((y + viewHeight * .85 - rect.top) / Math.max(1, rect.height + viewHeight * .15));
   }
 
-  function setActiveStage(id) {
-    if (activeStage === id) return;
+  function sequenceProgress(wrapper, inner, inset, y) {
+    const box = bounds.get(wrapper);
+    const stageBox = bounds.get(inner);
+    if (!box || !stageBox) return 0;
+    if (wrapper.classList.contains('is-pinned')) return clamp((y + inset - box.top) / Math.max(1, box.height - stageBox.height));
+    return clamp((y + viewHeight * .7 - box.top) / Math.max(1, box.height - viewHeight * .15));
+  }
+
+  function setStage(id) {
+    if (id === activeStage) return;
     activeStage = id;
     stageLinks.forEach((link) => {
       if (link.dataset.stage === id) {
@@ -264,98 +208,82 @@
         if (nav && nav.scrollWidth > nav.clientWidth && scrollY >= (bounds.get(journey)?.top ?? Infinity)) {
           nav.scrollTo({ left: Math.max(0, link.offsetLeft - (nav.clientWidth - link.clientWidth) / 2), behavior: 'instant' });
         }
-      } else {
-        link.removeAttribute('aria-current');
-      }
+      } else link.removeAttribute('aria-current');
     });
   }
 
-  function renderFrame() {
+  function render() {
     frame = 0;
     if (needsMeasure) measure();
     const y = scrollY;
     const still = reduced.matches;
-    sections.forEach((section) => section.style.setProperty('--section-progress', progressFor(section, y).toFixed(4)));
+    const comparisonProgress = sequenceProgress(comparisonSequence, comparisonStage, 0, y);
+    const mix = manualMode ? Number(manualMode === 'advantage') : still ? 1 : ease(range(comparisonProgress, .2, .8));
+    updateComparison(mix, manualMode === null);
 
-    if (hero) hero.style.setProperty('--hero-shift', `${still ? 0 : progressFor(hero, y) * 40}px`);
+    if (hero) hero.style.setProperty('--hero-shift', `${still ? 0 : clamp(y / Math.max(1, bounds.get(hero)?.height ?? 1)) * 34}px`);
     let current = chapters[0]?.id;
-    chapters.forEach((chapter) => {
-      if ((bounds.get(chapter)?.top ?? Infinity) <= y + railHeight + viewportHeight * .3) current = chapter.id;
-    });
-    if (current) setActiveStage(current);
-    const journeyBounds = bounds.get(journey);
-    if (journeyBounds && progressBar) {
-      const progress = clamp((y + railHeight - journeyBounds.top) / Math.max(1, journeyBounds.height - viewportHeight + railHeight));
-      progressBar.style.setProperty('--journey-progress', progress.toFixed(4));
+    chapters.forEach((chapter) => { if ((bounds.get(chapter)?.top ?? Infinity) <= y + railHeight + viewHeight * .25) current = chapter.id; });
+    if (current) setStage(current);
+    const journeyBox = bounds.get(journey);
+    if (journeyProgress && journeyBox) journeyProgress.style.setProperty('--progress', clamp((y + railHeight - journeyBox.top) / Math.max(1, journeyBox.height - viewHeight + railHeight)).toFixed(4));
+
+    const drawing = still ? 1 : range(sectionProgress(engineering, y), .04, .64);
+    cadPaths.forEach((path, index) => path.style.strokeDashoffset = (1 - range(drawing, index * .16, .65 + index * .16)).toFixed(4));
+    if (stamp) {
+      const locked = still ? 1 : range(drawing, .76, 1);
+      stamp.style.opacity = (.4 + locked * .6).toFixed(4);
+      stamp.style.transform = `translateY(${(1 - locked) * 8}px)`;
     }
 
-    const sequenceBounds = bounds.get(sequence);
-    const stageBounds = bounds.get(stage);
-    if (sequenceBounds && stageBounds) {
-      const pinned = sequence.classList.contains('is-pinned');
-      const progress = still ? 1 : pinned
-        ? clamp((y + railHeight - sequenceBounds.top) / Math.max(1, sequenceBounds.height - stageBounds.height))
-        : clamp((y + viewportHeight * .75 - sequenceBounds.top) / Math.max(1, sequenceBounds.height - viewportHeight * .1));
-      sequence.style.setProperty('--sequence-progress', progress.toFixed(4));
-      if (splitPath) splitPath.style.strokeDashoffset = (1 - range(progress, 0, .25)).toFixed(4);
-      if (mergePath) mergePath.style.strokeDashoffset = (1 - range(progress, .75, 1)).toFixed(4);
-      tracks.forEach((track, index) => {
-        const start = .25 + index / 6;
-        const illumination = still ? 1 : range(progress, start, start + 1 / 6);
-        track.style.setProperty('--track-progress', illumination.toFixed(4));
-        track.dataset.state = illumination >= 1 ? 'complete' : illumination > 0 ? 'active' : 'waiting';
-      });
-      if (node) {
-        const pulse = range(progress, .9, 1);
-        node.style.setProperty('--pulse-scale', (1 + pulse * 3).toFixed(4));
-        node.style.setProperty('--pulse-opacity', still ? '0' : (Math.sin(pulse * Math.PI) * .8).toFixed(4));
-      }
-    }
-
-    const engineering = chapters.find((chapter) => chapter.id === 'engineering');
-    const drawing = still ? 1 : range(progressFor(engineering, y), .04, .64);
-    cadPaths.forEach((path, index) => {
-      path.style.strokeDashoffset = (1 - range(drawing, index * .16, .65 + index * .16)).toFixed(4);
+    const engine = still ? 1 : sequenceProgress(engineSequence, engineStage, railHeight, y);
+    if (engineSequence) engineSequence.style.setProperty('--sequence-progress', engine.toFixed(4));
+    if (splitPath) splitPath.style.strokeDashoffset = (1 - range(engine, 0, .18)).toFixed(4);
+    if (mergePath) mergePath.style.strokeDashoffset = (1 - range(engine, .78, 1)).toFixed(4);
+    if (clockPath) clockPath.style.strokeDashoffset = (1 - engine).toFixed(4);
+    const work = still ? 1 : range(engine, .18, .78);
+    engineTracks.forEach((track) => {
+      track.style.setProperty('--work-progress', work.toFixed(4));
+      track.style.setProperty('--scan-opacity', still ? '0' : (Math.sin(work * Math.PI) * .8).toFixed(4));
+      track.dataset.state = work >= 1 ? 'ready' : work > 0 ? 'active' : 'waiting';
     });
-    if (cadLock) {
-      const lock = still ? 1 : range(drawing, .78, 1);
-      cadLock.style.opacity = (.32 + lock * .68).toFixed(4);
-      cadLock.style.transform = `translateY(${(1 - lock) * 8}px)`;
+    const nextPhase = engine >= .98 ? 'Synchronized delivery' : engine >= .78 ? 'Converging on site' : engine >= .18 ? 'Three tracks in motion' : 'Release the work';
+    if (enginePhase && nextPhase !== phaseLabel) { enginePhase.textContent = nextPhase; phaseLabel = nextPhase; }
+    if (convergence) {
+      const pulse = range(engine, .9, 1);
+      convergence.style.setProperty('--pulse-opacity', still ? '0' : (Math.sin(pulse * Math.PI) * .85).toFixed(4));
+      convergence.style.setProperty('--pulse-scale', (1 + pulse * 3).toFixed(4));
     }
-    const completion = chapters.find((chapter) => chapter.id === 'completion');
-    const kit = still ? 1 : range(progressFor(completion, y), .02, .66);
-    modules.forEach((module, index) => {
-      const alignment = ease(range(kit, index * .16, .5 + index * .16));
-      module.style.transform = `translate(${(1 - alignment) * (index % 2 ? 36 : -36)}px, ${(1 - alignment) * -54}px)`;
+    const kit = still ? 1 : range(sectionProgress(completion, y), .08, .65);
+    kitParts.forEach((part, index) => {
+      const aligned = ease(range(kit, index * .12, .6 + index * .12));
+      part.style.transform = `translateY(${(1 - aligned) * -42}px)`;
     });
   }
 
-  // One event-driven animation frame owns all scroll reads and visual writes.
-  function schedule() {
-    if (!frame && !document.hidden) frame = requestAnimationFrame(renderFrame);
-  }
+  // All scroll-linked reads and writes share one event-driven animation frame.
+  function schedule() { if (!frame && !document.hidden) frame = requestAnimationFrame(render); }
   function refresh() { needsMeasure = true; schedule(); }
   addEventListener('scroll', schedule, { passive: true });
   addEventListener('resize', refresh, { passive: true });
   addEventListener('load', refresh, { once: true });
   addEventListener('pageshow', refresh);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-    } else refresh();
+    if (document.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; }
+    else refresh();
   });
   reduced.addEventListener('change', () => {
     impactAnimations.forEach((animation) => animation.cancel());
     impactAnimations.clear();
+    if (followButton) followButton.hidden = reduced.matches || manualMode === null;
     refresh();
   });
   desktop.addEventListener('change', refresh);
   if ('ResizeObserver' in window) {
     const observer = new ResizeObserver(refresh);
-    [...new Set([...sections, nav, stage].filter(Boolean))].forEach((element) => observer.observe(element));
+    [...new Set([...sections, nav, comparisonStage, engineStage].filter(Boolean))].forEach((element) => observer.observe(element));
   }
-  if (document.fonts?.ready) document.fonts.ready.then(refresh);
+  document.fonts?.ready.then(refresh);
   root.classList.add('enhanced');
   refresh();
 })();
