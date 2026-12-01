@@ -9,6 +9,36 @@
   const lerp = (start, end, progress) => start + (end - start) * progress;
   const ease = (value) => 1 - Math.pow(1 - clamp(value), 3);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const heroVideo = select('#hero-video');
+  const videoToggle = select('#video-toggle');
+  let videoUserPaused = false;
+  function syncVideo() {
+    if (!heroVideo) return;
+    if (reduced.matches || document.hidden || videoUserPaused) { heroVideo.pause(); return; }
+    if (!heroVideo.querySelector('source[src]')) {
+      heroVideo.querySelectorAll('source[data-src]').forEach((source) => { source.src = source.dataset.src; });
+      heroVideo.load();
+    }
+    heroVideo.play().catch(() => { if (videoToggle) videoToggle.textContent = 'Play video'; });
+  }
+  if (heroVideo && videoToggle) {
+    videoToggle.hidden = false;
+    heroVideo.addEventListener('play', () => { videoToggle.textContent = 'Pause video'; });
+    heroVideo.addEventListener('pause', () => { videoToggle.textContent = 'Play video'; });
+    videoToggle.addEventListener('click', () => {
+      videoUserPaused = !heroVideo.paused;
+      if (heroVideo.paused) {
+        heroVideo.querySelectorAll('source[data-src]').forEach((source) => { if (!source.src) source.src = source.dataset.src; });
+        if (!heroVideo.currentSrc) heroVideo.load();
+        heroVideo.play().catch(() => {});
+      } else heroVideo.pause();
+    });
+    reduced.addEventListener('change', syncVideo);
+    document.addEventListener('visibilitychange', syncVideo);
+    syncVideo();
+  }
+
   const desktop = matchMedia('(min-width: 1101px)');
   const nav = select('.stage-nav');
   const stageLinks = all('[data-stage]');
@@ -122,7 +152,7 @@
     20: { headline: 'A neighbourhood begins.', description: 'A considered first phase for community housing, workforce homes, or a coordinated infill program.' },
     50: { headline: 'Momentum, across a community.', description: 'Sequenced releases support a larger development, with production and local site teams working to the same plan.' },
     100: { headline: 'A shared vision, at scale.', description: 'A phased neighbourhood rollout coordinates infrastructure, factory production, and local construction capacity.' },
-    500: { headline: 'A regional housing ambition.', description: 'The same kit-of-parts system scales across multiple sites and jurisdictions, with delivery tailored to each community.' }
+    500: { headline: 'A regional housing ambition.', description: 'The same integrated assembly system system scales across multiple sites and jurisdictions, with delivery tailored to each community.' }
   };
   const scaleButtons = all('[data-scale]');
   const scaleArt = select('#scale-art');
