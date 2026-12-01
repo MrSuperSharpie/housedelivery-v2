@@ -19,17 +19,17 @@
     let inView = false;
     let manuallyPaused = false;
     let failed = false;
-  
+
     function hideFilm() {
       film.removeAttribute('data-visible');
       control.hidden = true;
       if (film.hasAttribute('src')) { film.removeAttribute('src'); film.load(); }
     }
-  
+
     function updateControl() {
       control.textContent = film.paused ? 'Play video' : 'Pause video';
     }
-  
+
     function playFilm() {
       const source = compactScreen.matches ? film.dataset.mobile : film.dataset.desktop;
       if (!film.hasAttribute('src')) film.src = source;
@@ -38,7 +38,7 @@
         if (inView && !manuallyPaused && !reducedMotion.matches && !connection?.saveData) hideFilm();
       });
     }
-  
+
     function syncPlayback() {
       if (reducedMotion.matches || connection?.saveData) {
         hideFilm();
@@ -55,7 +55,7 @@
       }
       playFilm();
     }
-  
+
     film.addEventListener('playing', () => {
       film.setAttribute('data-visible', '');
       control.hidden = false;
@@ -73,7 +73,7 @@
     });
     reducedMotion.addEventListener('change', syncPlayback);
     connection?.addEventListener('change', syncPlayback);
-  
+
     function observeHero() {
       const observer = new IntersectionObserver(([entry]) => {
         inView = entry.isIntersecting;
@@ -81,7 +81,7 @@
       }, { threshold: 0.25 });
       observer.observe(document.querySelector('.hero'));
     }
-  
+
     // Let the headline and still load before requesting motion media.
     if (document.readyState === 'complete') observeHero();
     else addEventListener('load', observeHero, { once: true });
