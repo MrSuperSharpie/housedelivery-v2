@@ -42,3 +42,32 @@ a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}button,a
 .engineering-copy h2{font-size:clamp(2.35rem,3.6vw,4rem)}.drawing-header .micro{max-width:40ch;line-height:1.7}.drawing-labels{font-size:12px;letter-spacing:1px}.completion-heading h2{font-size:clamp(2.4rem,4.1vw,4.5rem)}.kit-part svg{stroke-width:1.5}.kit-part>p{line-height:1.7;align-items:baseline}.kit-part>p span{flex-shrink:0}
 @media(max-width:600px){.hero-image video{object-position:60% 50%}.video-toggle{bottom:135px}.mode-switch{gap:18px}.mode-switch button{font-size:.72rem}.lookbook-glazing{grid-template-columns:85px 1fr}.engineering-copy h2{font-size:2.5rem}.drawing-header .micro{font-size:.6rem}.kit-part>p{font-size:.6rem}}
 @media(prefers-reduced-motion:reduce){.hero-image video{transform:none}}
+
+/* Architectural drawing refinement: silhouette, assembly detail and datum. */
+.kit-part .system-drawing{stroke-width:1;stroke-linejoin:miter;stroke-linecap:round}
+.system-drawing .outline{stroke:var(--ink);stroke-width:1.35;fill:none}
+.system-drawing .detail{stroke:var(--ink);stroke-width:.85;fill:none}
+.system-drawing .fine{stroke:var(--ink);stroke-width:.55;opacity:.55;fill:none}
+.system-drawing .datum{stroke:var(--gold-dark);stroke-width:.55;opacity:.44;fill:none}
+.system-drawing .accent{stroke:var(--gold-dark);stroke-width:1;fill:none}
+.system-drawing .fixing{stroke:var(--gold-dark);stroke-width:.5;fill:var(--paper)}
+.system-drawing .wash{fill:var(--gold);fill-opacity:.07;stroke:none}
+.system-drawing .glass{fill:var(--gold);fill-opacity:.055;stroke:var(--ink);stroke-width:.8}
+.system-drawing .reflection{stroke:var(--gold-dark);stroke-width:.65;opacity:.45;fill:none}
+.system-drawing .grain{stroke:var(--gold-dark);stroke-width:.45;opacity:.32;fill:none}
+.conversation-lines{right:-7%;top:50%;width:73%;height:auto;transform:translateY(-50%);opacity:1;color:var(--gold);pointer-events:none;mask-image:linear-gradient(90deg,transparent 3%,#000 34%)}
+.conversation-lines .site-grid{stroke:currentColor;stroke-width:.6;opacity:.075}
+.conversation-lines .site-plane{fill:#151817;fill-opacity:.6;stroke:currentColor;stroke-width:.8;stroke-opacity:.2}
+.conversation-lines .house-wall{fill:#1b1e1d;stroke:currentColor;stroke-width:1.25;stroke-opacity:.45}
+.conversation-lines .house-side{fill:#101313;stroke:currentColor;stroke-width:1;stroke-opacity:.35}
+.conversation-lines .house-roof{fill:#202422;stroke:currentColor;stroke-width:1.2;stroke-opacity:.5}
+.conversation-lines .house-glass{fill:url(#closing-glass);stroke:currentColor;stroke-width:.9;stroke-opacity:.5}
+.conversation-lines .house-detail{stroke:currentColor;stroke-width:1;opacity:.46;fill:none}
+.conversation-lines .house-fine{stroke:currentColor;stroke-width:.65;opacity:.27;fill:none}
+.conversation-lines .glass-reflection{stroke:var(--paper);stroke-width:.65;opacity:.12;fill:none}
+.conversation-lines .house-highlight{stroke:#d8bc86;stroke-width:1.5;opacity:.8;fill:none}
+.conversation-lines .house-datum{stroke:currentColor;stroke-width:.65;stroke-dasharray:3 8;opacity:.2;fill:none}
+.conversation-lines .house-node{fill:#dfc38b;stroke:none;opacity:.85}
+.conversation-lines .roof-halo{opacity:.42}
+@media(max-width:860px){.conversation-lines{right:-23%;width:105%;opacity:.65;mask-image:linear-gradient(90deg,transparent 8%,#000 60%)}}
+@media(max-width:600px){.conversation-lines{right:-48%;top:46%;width:150%;opacity:.46;mask-image:linear-gradient(90deg,transparent 15%,#000 64%)}}
