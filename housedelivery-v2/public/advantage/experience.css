@@ -71,3 +71,19 @@ a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}button,a
 .conversation-lines .roof-halo{opacity:.42}
 @media(max-width:860px){.conversation-lines{right:-23%;width:105%;opacity:.65;mask-image:linear-gradient(90deg,transparent 8%,#000 60%)}}
 @media(max-width:600px){.conversation-lines{right:-48%;top:46%;width:150%;opacity:.46;mask-image:linear-gradient(90deg,transparent 15%,#000 64%)}}
+
+/* The closing pavilion carries the logo's ascending frame and sweeping roof. */
+.conversation-lines .house-roof{fill:url(#closing-roof);stroke-opacity:.42}
+.conversation-lines .roof-soffit{fill:#141816;stroke:currentColor;stroke-width:.75;stroke-opacity:.3}
+.conversation-lines .roof-fascia{fill:#36382c;stroke:currentColor;stroke-width:.8;stroke-opacity:.4}
+.conversation-lines .house-column{fill:#252a24;stroke:currentColor;stroke-width:.8;stroke-opacity:.55}
+.conversation-lines .roof-seam{stroke:currentColor;stroke-width:.55;opacity:.13;fill:none}
+.conversation-lines .interior-line{stroke:currentColor;stroke-width:.65;opacity:.17;fill:none}
+.conversation-lines .interior-plane{fill:#c5a467;fill-opacity:.025;stroke:currentColor;stroke-width:.65;stroke-opacity:.17}
+.conversation-lines .signature-line{stroke:#e0c693;stroke-width:1.8;opacity:.9;fill:none}
+.conversation-lines .roof-line{stroke:#d7b97d;stroke-width:1.2;opacity:.65;fill:none}
+.conversation-lines .soffit-line{stroke:#d7b97d;stroke-width:.9;opacity:.55;fill:none}
+.conversation-lines .roof-halo{opacity:var(--closing-glow,.38)}
+.enhanced .conversation-lines [data-closing-draw]{stroke-dasharray:1;stroke-dashoffset:var(--closing-offset,0)}
+@media(prefers-reduced-motion:reduce){.conversation-lines [data-closing-draw]{stroke-dashoffset:0!important}.conversation-lines .roof-halo{opacity:.38}}
+@media print{.conversation-lines [data-closing-draw]{stroke-dashoffset:0!important}}

@@ -51,6 +51,8 @@
   const cadPaths = all('[data-draw]');
   const stamp = select('.freeze-stamp');
   const kitParts = all('[data-module] svg');
+  const closing = select('#conversation');
+  const closingStrokes = all('[data-closing-draw]');
   const sections = all('main > section, .journey > section');
   const bounds = new Map();
   let frame = 0;
@@ -284,6 +286,13 @@
       convergence.style.setProperty('--pulse-opacity', still ? '0' : (Math.sin(pulse * Math.PI) * .85).toFixed(4));
       convergence.style.setProperty('--pulse-scale', (1 + pulse * 3).toFixed(4));
     }
+    const closingProgress = still ? 1 : range(sectionProgress(closing, y), .03, .58);
+    closingStrokes.forEach((path, index) => {
+      const traced = ease(range(closingProgress, index * .12, .7 + index * .12));
+      path.style.setProperty('--closing-offset', (1 - traced).toFixed(4));
+    });
+    if (closing) closing.style.setProperty('--closing-glow', (.12 + closingProgress * .26).toFixed(4));
+
     const kit = still ? 1 : range(sectionProgress(completion, y), .08, .65);
     kitParts.forEach((part, index) => {
       const aligned = ease(range(kit, index * .12, .6 + index * .12));
