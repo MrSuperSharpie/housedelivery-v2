@@ -16,6 +16,7 @@
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const compactScreen = matchMedia('(max-width: 700px)');
     const connection = navigator.connection;
+    if (compactScreen.matches) film.poster = film.dataset.posterMobile;
     let inView = false;
     let manuallyPaused = false;
     let failed = false;
