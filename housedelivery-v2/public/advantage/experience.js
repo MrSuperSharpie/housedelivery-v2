@@ -10,34 +10,82 @@
   const ease = (value) => 1 - Math.pow(1 - clamp(value), 3);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  const heroVideo = select('#hero-video');
-  const videoToggle = select('#video-toggle');
-  let videoUserPaused = false;
-  function syncVideo() {
-    if (!heroVideo) return;
-    if (reduced.matches || document.hidden || videoUserPaused) { heroVideo.pause(); return; }
-    if (!heroVideo.querySelector('source[src]')) {
-      heroVideo.querySelectorAll('source[data-src]').forEach((source) => { source.src = source.dataset.src; });
-      heroVideo.load();
+  (() => {
+    const film = document.querySelector('#hero-video');
+    const control = document.querySelector('#video-toggle');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const compactScreen = matchMedia('(max-width: 700px)');
+    const connection = navigator.connection;
+    let inView = false;
+    let manuallyPaused = false;
+    let failed = false;
+  
+    function hideFilm() {
+      film.removeAttribute('data-visible');
+      control.hidden = true;
+      if (film.hasAttribute('src')) { film.removeAttribute('src'); film.load(); }
     }
-    heroVideo.play().catch(() => { if (videoToggle) videoToggle.textContent = 'Play video'; });
-  }
-  if (heroVideo && videoToggle) {
-    videoToggle.hidden = false;
-    heroVideo.addEventListener('play', () => { videoToggle.textContent = 'Pause video'; });
-    heroVideo.addEventListener('pause', () => { videoToggle.textContent = 'Play video'; });
-    videoToggle.addEventListener('click', () => {
-      videoUserPaused = !heroVideo.paused;
-      if (heroVideo.paused) {
-        heroVideo.querySelectorAll('source[data-src]').forEach((source) => { if (!source.src) source.src = source.dataset.src; });
-        if (!heroVideo.currentSrc) heroVideo.load();
-        heroVideo.play().catch(() => {});
-      } else heroVideo.pause();
+  
+    function updateControl() {
+      control.textContent = film.paused ? 'Play video' : 'Pause video';
+    }
+  
+    function playFilm() {
+      const source = compactScreen.matches ? film.dataset.mobile : film.dataset.desktop;
+      if (!film.hasAttribute('src')) film.src = source;
+      film.muted = true;
+      film.play().catch(() => {
+        if (inView && !manuallyPaused && !reducedMotion.matches && !connection?.saveData) hideFilm();
+      });
+    }
+  
+    function syncPlayback() {
+      if (reducedMotion.matches || connection?.saveData) {
+        hideFilm();
+        film.pause();
+        if (film.hasAttribute('src')) {
+          film.removeAttribute('src');
+          film.load();
+        }
+        return;
+      }
+      if (!inView || manuallyPaused || failed) {
+        film.pause();
+        return;
+      }
+      playFilm();
+    }
+  
+    film.addEventListener('playing', () => {
+      film.setAttribute('data-visible', '');
+      control.hidden = false;
+      updateControl();
     });
-    reduced.addEventListener('change', syncVideo);
-    document.addEventListener('visibilitychange', syncVideo);
-    syncVideo();
-  }
+    film.addEventListener('pause', updateControl);
+    film.addEventListener('error', () => {
+      if (!film.hasAttribute('src')) return;
+      failed = true;
+      hideFilm();
+    });
+    control.addEventListener('click', () => {
+      manuallyPaused = !film.paused;
+      syncPlayback();
+    });
+    reducedMotion.addEventListener('change', syncPlayback);
+    connection?.addEventListener('change', syncPlayback);
+  
+    function observeHero() {
+      const observer = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        syncPlayback();
+      }, { threshold: 0.25 });
+      observer.observe(document.querySelector('.hero'));
+    }
+  
+    // Let the headline and still load before requesting motion media.
+    if (document.readyState === 'complete') observeHero();
+    else addEventListener('load', observeHero, { once: true });
+  })();
 
   const desktop = matchMedia('(min-width: 1101px)');
   const nav = select('.stage-nav');
