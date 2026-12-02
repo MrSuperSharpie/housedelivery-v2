@@ -84,6 +84,10 @@
 .solutionCaption > p:not(.cardNumber) { max-width: 510px; margin-top: 17px; color: #b5b6b8; font-size: 14px; line-height: 1.85; }
 .solutionCaption .textLink { margin-top: 14px; }
 .sectionNote { max-width: 820px; margin: 54px 0 0 auto; font-size: 11px; line-height: 1.9; color: #a3a4a5; }
+.moreDesigns { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 28px; margin-top: 42px; padding: 30px 0; border-top: 1px solid #35363b; border-bottom: 1px solid #35363b; }
+.moreDesigns > div { max-width: 570px; }
+.moreDesigns > div > p:last-child { margin-top: 11px; color: #b5b6b8; font-size: 15px; line-height: 1.8; }
+.moreDesigns .button { width: min(100%, 280px); }
 .studioSection { border-top: 1px solid #35363b; }
 .studioComposition { display: grid; gap: 48px; }
 .studioIntro h2 { margin-top: 30px; }

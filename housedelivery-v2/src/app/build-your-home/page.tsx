@@ -161,6 +161,15 @@ export default function BuildYourHomePage() {
               </article>)}
             </div>
             <p className={styles.sectionNote}>Architectural designs and design references shown for inspiration. Site suitability, local approvals and the scope of supply and construction are reviewed for each project.</p>
+            <div className={styles.moreDesigns}>
+              <div>
+                <p className={styles.eyebrow}>Additional architectural inspiration</p>
+                <p>Still exploring the possibilities? Browse more designs before discussing what fits your site and project.</p>
+              </div>
+              <a href="/build-your-home/more-designs" className={`${styles.button} ${styles.lightButton}`}>
+                Explore More Designs <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </section>
 
