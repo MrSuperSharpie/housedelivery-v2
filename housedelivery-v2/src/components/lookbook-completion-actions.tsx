@@ -480,6 +480,12 @@ export function LookBookCompletionActions({
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               ) : null}
+              {hasSavedLookBook && !firstNationsBook ? (
+                <Link href={`/build-your-home?lookBook=${encodeURIComponent(configurationId!)}#project-inquiry`} className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                  <span>Discuss This Look Book</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              ) : null}
               <button
                 type="button"
                 onClick={print.download}

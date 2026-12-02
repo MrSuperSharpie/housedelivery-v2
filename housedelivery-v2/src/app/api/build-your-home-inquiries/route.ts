@@ -9,8 +9,10 @@ import { buildPublicPropertySnapshot } from "@/lib/property-review/snapshot";
 import { appendPropertyReviewToLeadEmail } from "@/lib/property-review/email";
 import { sealCampaignReview, openCampaignReview } from "@/lib/property-review/campaign-token";
 import { sendInquiryEmail } from "@/lib/inquiry-email";
+import { associatedLookBookAttachment, LookBookAssociationError } from "@/lib/lookbook/inquiry-attachment";
 
 export const runtime = "nodejs";
+export const maxDuration = 180;
 
 const allowAttempt = createInquiryRateLimit();
 const allowPropertyReview = createInquiryRateLimit();
@@ -98,7 +100,16 @@ export async function POST(request: Request) {
       propertyReview = openCampaignReview(payload.reviewToken, context.propertyAddress, inquiry.municipality, inquiryId, secret);
       if (!propertyReview) return json({ error: "Please check your property again before requesting a conversation.", reviewAgain: true }, 400);
     }
+    if (!allowAttempt(key)) return json({ error: "Please wait a few minutes before trying again, or email sales@housedelivery.ca." }, 429);
+    // Only an explicit saved ID with a matching contact email may be attached.
+    // General inquiries never query the Look Book store.
+    const lookBook = await associatedLookBookAttachment(request, payload.lookBookConfigurationId, inquiry.email);
     const record = createLeadRecord(inquiry, inquiryId, context, new Date(Number(String(payload.token).split(".")[0])));
+    if (lookBook) {
+      record.lookbook_configuration_id = lookBook.configurationId;
+      record.lookbook_home = lookBook.homeName;
+      record.lookbook_url = `${new URL(request.url).origin}/lookbook/${lookBook.configurationId}`;
+    }
     if (propertyReview) {
       record.property_review_status = propertyReview.leadState;
       record.property_review_reason = propertyReview.reason;
@@ -106,8 +117,7 @@ export async function POST(request: Request) {
       record.property_review_zoning = propertyReview.zoningDistrict || "";
       record.property_review_next_action = propertyReview.recommendedNextAction;
     }
-    if (!allowAttempt(key)) return json({ error: "Please wait a few minutes before trying again, or email sales@housedelivery.ca." }, 429);
-    const leadText = `${formatBuildHomeInquiry(inquiry, inquiryId, context.sourcePath)}\n\nLead record (for CRM entry):\n${Object.entries(record).map(([field, value]) => `${field}: ${value}`).join("\n")}\n\nCSV and JSON copies are attached for your existing CRM workflow.`;
+    const leadText = `${formatBuildHomeInquiry(inquiry, inquiryId, context.sourcePath)}\n\nLead record (for CRM entry):\n${Object.entries(record).map(([field, value]) => `${field}: ${value}`).join("\n")}\n\nCSV and JSON copies${lookBook ? " and the saved Look Book PDF" : ""} are attached for your existing CRM workflow.`;
 
     // One distribution address owns Edgar/Brian routing; do not duplicate it with CCs.
     const response = await sendInquiryEmail({
@@ -119,7 +129,7 @@ export async function POST(request: Request) {
         reply_to: inquiry.email,
         subject: `${process.env.VERCEL_ENV === "preview" ? "[PREVIEW TEST] " : ""}Build your home — ${inquiry.projectType} — ${inquiry.municipality}`,
         text: propertyReview ? appendPropertyReviewToLeadEmail(leadText, propertyReview) : leadText,
-        attachments: leadAttachments(record),
+        attachments: [...leadAttachments(record), ...(lookBook ? [lookBook.attachment] : [])],
       },
     });
     const result: unknown = await response.json().catch(() => null);
@@ -128,8 +138,24 @@ export async function POST(request: Request) {
       return json({ error: "We couldn’t send your inquiry. Your details are still here; please try again or email sales@housedelivery.ca." }, 502);
     }
     console.info(JSON.stringify({ event: "build_home_delivery_accepted", inquiryId, providerMessageId: result.id }));
-    return json({ accepted: true, inquiryId });
+    const confirmation = await sendInquiryEmail({
+      apiKey,
+      idempotencyKey: `build-home-confirmation-${inquiryId}`,
+      message: {
+        from: process.env.INQUIRY_FROM_EMAIL?.trim() || "House Delivery Website <inquiries@housedelivery.ca>",
+        to: [inquiry.email],
+        reply_to: "hello@housedelivery.ca",
+        subject: `${process.env.VERCEL_ENV === "preview" ? "[PREVIEW TEST] " : ""}We received your House Delivery inquiry`,
+        text: `Hello ${inquiry.fullName},\n\nThank you for sharing your plans. We received your inquiry (reference ${inquiryId}) and our team will review it and contact you personally.\n${lookBook ? `\nYour saved Look Book: ${record.lookbook_url}\n` : ""}\nThis is a confirmation of your request, not a marketing subscription.\n\nHouse Delivery\nhello@housedelivery.ca`,
+      },
+    }).then(async (delivery) => {
+      const receipt: unknown = await delivery.json().catch(() => null);
+      return delivery.ok && !!receipt && typeof receipt === "object" && "id" in receipt && typeof receipt.id === "string";
+    }).catch(() => false);
+    if (!confirmation) console.error(JSON.stringify({ event: "build_home_confirmation_failed", inquiryId }));
+    return json({ accepted: true, inquiryId, confirmationSent: confirmation });
   } catch (error) {
+    if (error instanceof LookBookAssociationError) return json({ error: error.message }, 400);
     if (error instanceof InquiryValidationError) return json({ error: error.message }, 400);
     if (error instanceof SyntaxError) return json({ error: "Please check your project details." }, 400);
     console.error(JSON.stringify({ event: "build_home_delivery_failed", errorType: error instanceof Error ? error.name : "UnknownError" }));

@@ -6,6 +6,8 @@ import { createFormToken, createInquiryRateLimit, verifyFormToken } from "@/lib/
 import { sealCampaignReview } from "@/lib/property-review/campaign-token";
 import type { PropertyReviewResult } from "@/lib/property-review/types";
 import { GET, POST } from "@/app/api/build-your-home-inquiries/route";
+import { canAssociateLookBook, packageLookBookForInquiry } from "@/lib/lookbook/inquiry-attachment";
+import type { StoredLookBook } from "@/lib/lookbook/types";
 
 const example = {
   fullName: "Avery Example",
@@ -70,6 +72,24 @@ test("bounded per-instance rate limit allows five attempts and recovers after th
   assert.equal(allow("client-a", 15 * 60 * 1000), true);
 });
 
+test("Look Book association requires the saved contact email and excludes private project books", () => {
+  const record = { contact: { email: "owner@example.com" }, configuration: {} } as StoredLookBook;
+  assert.equal(canAssociateLookBook(record, "OWNER@example.com"), true);
+  assert.equal(canAssociateLookBook(record, "other@example.com"), false);
+  assert.equal(canAssociateLookBook(null, "owner@example.com"), false);
+  assert.equal(canAssociateLookBook({ ...record, configuration: { lookBookPersonalization: { project: {} } } } as StoredLookBook, "owner@example.com"), false);
+});
+
+test("an associated Look Book PDF is packaged as a separate CRM attachment", () => {
+  const record = { id: "9342f2c1-8db8-4f09-a42a-f791d81b9407", homeDisplayName: "The Solace" } as StoredLookBook;
+  const pdf = Buffer.from("%PDF-1.7\nexample");
+  const result = packageLookBookForInquiry(record, pdf);
+  assert.equal(result.configurationId, record.id);
+  assert.equal(result.attachment.filename, "House-Delivery-The-Solace-Look-Book.pdf");
+  assert.equal(result.attachment.content_type, "application/pdf");
+  assert.deepEqual(Buffer.from(result.attachment.content, "base64"), pdf);
+});
+
 test("API verifies delivery, privacy, spam controls and provider failures", async (t) => {
   const previousKey = process.env.RESEND_API_KEY;
   const previousSecret = process.env.BUILD_HOME_FORM_SECRET;
@@ -105,12 +125,14 @@ test("API verifies delivery, privacy, spam controls and provider failures", asyn
   assert.equal((await POST(request({ ...payload, company: "bot" }))).status, 400);
   assert.equal((await POST(request({ ...payload, token: "tampered" }))).status, 400);
   assert.equal((await POST(request({ ...payload, ownership: "" }))).status, 400);
+  assert.equal((await POST(request({ ...payload, lookBookConfigurationId: "invalid" }))).status, 400);
   assert.equal(fetchMock.mock.callCount(), 0, "invalid submissions must never reach the email provider");
 
   const response = await POST(request(payload));
   const result = await response.json();
   assert.equal(response.status, 200);
   assert.equal(result.accepted, true);
+  assert.equal(result.confirmationSent, true);
   assert.equal(typeof result.inquiryId, "string");
   assert.deepEqual(delivered[0].body.to, ["sales@housedelivery.ca"]);
   assert.equal(delivered[0].body.reply_to, example.email);
@@ -122,11 +144,15 @@ test("API verifies delivery, privacy, spam controls and provider failures", asyn
   assert.equal(crm.email, example.email);
   assert.equal(delivered[0].body.cc, undefined, "distribution address owns notification routing");
   assert.equal(delivered[0].key, `build-home-${result.inquiryId}`);
+  assert.deepEqual(delivered[1].body.to, [example.email]);
+  assert.equal(delivered[1].body.attachments, undefined, "the customer receipt must not disclose CRM attachments");
+  assert.equal(delivered[1].key, `build-home-confirmation-${result.inquiryId}`);
   assert.equal(JSON.stringify(result).includes(example.email), false);
 
   await POST(request(payload));
-  assert.equal(delivered[1].key, delivered[0].key, "retry uses the same provider idempotency key");
-  assert.deepEqual(delivered[1].body, delivered[0].body, "retry body remains stable for provider idempotency");
+  assert.equal(delivered[2].key, delivered[0].key, "retry uses the same provider idempotency key");
+  assert.deepEqual(delivered[2].body, delivered[0].body, "retry body remains stable for provider idempotency");
+  assert.equal(delivered[3].key, delivered[1].key, "customer retry uses its own stable idempotency key");
   providerStatus = 429;
   providerBody = { message: "provider failed" };
   const rejected = await POST(request(payload));
@@ -159,7 +185,7 @@ test("property review lead retains the verified assessment in one sales notifica
   assert.equal((await POST(request({...payload,propertyAddress:"Different Street"},{"x-vercel-forwarded-for":"198.51.100.91"}))).status,400);
   assert.equal(delivered.length,0,"a review cannot be reused for a different property");
   const response=await POST(request(payload,{"x-vercel-forwarded-for":"198.51.100.91"}));
-  assert.equal(response.status,200); assert.equal(delivered.length,1); assert.deepEqual(delivered[0].to,["sales@housedelivery.ca"]); assert.equal(delivered[0].cc,undefined);
+  assert.equal(response.status,200); assert.equal(delivered.length,2); assert.deepEqual(delivered[0].to,["sales@housedelivery.ca"]); assert.deepEqual(delivered[1].to,[example.email]); assert.equal(delivered[0].cc,undefined);
   assert.match(String(delivered[0].text),/PROPERTY INTELLIGENCE/); assert.match(String(delivered[0].text),/R1-1/);
   const attachments=delivered[0].attachments as {content:string}[];
   const record=JSON.parse(Buffer.from(attachments[1].content,"base64").toString());

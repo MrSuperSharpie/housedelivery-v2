@@ -16,6 +16,8 @@ export function BuildHomeInquiryForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [reference, setReference] = useState("");
+  const [confirmationSent, setConfirmationSent] = useState(true);
+  const [lookBookConfigurationId, setLookBookConfigurationId] = useState("");
   const inFlight = useRef(false);
   const statusRef = useRef<HTMLDivElement>(null);
 
@@ -35,8 +37,12 @@ export function BuildHomeInquiryForm() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let active = true;
+    queueMicrotask(() => {
+      if (active) setLookBookConfigurationId(new URLSearchParams(window.location.search).get("lookBook") || "");
+    });
     void refreshToken(controller.signal);
-    return () => controller.abort();
+    return () => { active = false; controller.abort(); };
   }, []);
 
   useEffect(() => {
@@ -61,8 +67,8 @@ export function BuildHomeInquiryForm() {
       const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, token }),
-        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify({ ...payload, token, ...(lookBookConfigurationId ? { lookBookConfigurationId } : {}) }),
+        signal: AbortSignal.timeout(lookBookConfigurationId ? 180_000 : 20_000),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || result?.accepted !== true || typeof result.inquiryId !== "string") {
@@ -70,6 +76,7 @@ export function BuildHomeInquiryForm() {
         throw new Error(typeof result?.error === "string" ? result.error : "We couldn’t send your inquiry. Please try again or email us directly.");
       }
       setReference(result.inquiryId);
+      setConfirmationSent(result.confirmationSent === true);
       // Existing consent manager forwards this to GA4 only on the production
       // domain after consent. No contact details, form values or Ads IDs.
       trackAnalyticsEvent("generate_lead", {
@@ -93,6 +100,7 @@ export function BuildHomeInquiryForm() {
         <p className={styles.lightEyebrow}>Inquiry received</p>
         <h3>Every great home starts with a conversation.</h3>
         <p>Thank you for sharing your plans. Your inquiry has been sent to the House Delivery team. We’ll review your project and contact you personally to explore the next step.</p>
+        {!confirmationSent ? <p>Your email confirmation could not be verified. Please keep the reference below; our team received your inquiry.</p> : null}
         <p className={styles.reference}>Your reference: {reference}</p>
         <Link className={styles.textLink} href="/#home-types">Explore our homes <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
@@ -102,6 +110,7 @@ export function BuildHomeInquiryForm() {
   return (
     <form onSubmit={handleSubmit} className={styles.form} data-clarity-mask="true" aria-label="Project inquiry" aria-describedby="inquiry-privacy">
       <p className={styles.formNote}>All fields are required unless marked optional.</p>
+      {lookBookConfigurationId ? <p className={styles.formNote}>Your saved Look Book will be included with this inquiry when you use the same email address.</p> : null}
       <label className={styles.field}>
         <span>Full name</span>
         <input name="fullName" autoComplete="name" maxLength={160} required />
