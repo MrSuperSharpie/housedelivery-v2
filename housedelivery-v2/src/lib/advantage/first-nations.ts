@@ -32,7 +32,7 @@ export function renderFirstNationsAdvantage(template: string) {
   html = replaceOnce(
     html,
     '<figure><img src="/solace-1a.png" width="1992" height="1120" loading="lazy" alt="The Solace: a contemporary two-storey home with coordinated glazing, stone and warm timber detailing"><figcaption>The Solace · approved architectural collection</figcaption></figure>',
-    '<figure><img src="/images/first-nations-inspired/design-center/Cedarview-Coastal.webp" width="1671" height="941" loading="lazy" alt="Cedar View Coastal"><figcaption>Cedar View Coastal</figcaption></figure>',
+    '<figure><img src="/images/first-nations-inspired/design-center/Cedarview-Coastal.webp" width="2400" height="1350" loading="lazy" alt="Cedar View Coastal"><figcaption>Cedar View Coastal</figcaption></figure>',
   );
   return html;
 }
