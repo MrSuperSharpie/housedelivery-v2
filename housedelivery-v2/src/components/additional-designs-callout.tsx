@@ -19,7 +19,7 @@ export function AdditionalDesignsCallout({ landing = false }: { landing?: boolea
             Not seeing your home?
           </Heading>
           <p className={styles.description}>
-            This collection is only the beginning. We have hundreds of additional designs available, and your own plans are welcome.
+            Tell us what you need, or bring us a plan you like. We’ll help you explore a design that fits your project.
           </p>
         </div>
         {landing ? (

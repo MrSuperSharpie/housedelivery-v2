@@ -35,7 +35,7 @@ export default function Home() {
           image={models[0].heroImage}
           customHomeCount={models.length}
           productStatement="From architectural design and permitting coordination to precision manufacturing, delivery and Canadian construction. One integrated system designed to deliver exceptional quality, better value and a faster path to occupancy."
-          supportingCopy="Explore hundreds of architectural designs, from laneway homes to multiplexes, including CMHC pre-reviewed housing designs."
+          supportingCopy="Tell us what you need, or bring us a plan you like. We’ll help you explore a suitable design."
         />
         <section
           id="home-types"

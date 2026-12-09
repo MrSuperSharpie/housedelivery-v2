@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { AdditionalDesignsCallout } from "@/components/additional-designs-callout";
+import { BudgetFitMessage } from "@/components/budget-fit-message";
 import Link from "next/link";
 import { CampaignInquiryForm, ModelInquiryLink } from "@/components/campaign-inquiry-form";
 import { CampaignInquiryLink, CampaignStickyInquiry } from "@/components/campaign-inquiry-link";
@@ -46,6 +47,11 @@ export function CampaignLanding({ campaign }: { campaign: Campaign }) {
         <div className={styles.heroShade} />
         <div className={styles.heroContent}><div className={styles.heroText}><p className={styles.kicker}>House Delivery / British Columbia</p><h1 id="campaign-title">{laneway ? <>More possibility.<br /><span>On your property.</span></> : <>Your custom home.<br /><span>Built for lasting value.</span></>}</h1><p className={styles.heroCopy}>{laneway ? "Thoughtfully designed laneway and carriage homes. Start with a free preliminary property review and explore what may be possible on your BC property." : "Exceptional design, intelligently manufactured. Explore steel or timber housing systems and a coordinated home package, tailored to your property and built with Canadian construction expertise."}</p><div className={styles.heroInvitation}><p>{laneway ? "Start with your property." : "Let’s start with your plans."}</p><p>{laneway ? "Enter your address in the form for a free preliminary check. Request a conversation after viewing your snapshot." : "Share your property location and timing in the form. We’ll help you explore the next step."}</p></div><div className={styles.heroMeta}><span>Indigenous-owned Canadian company</span><span>35+ years / Our founder’s manufacturing experience</span></div></div><div id="project-inquiry" className={styles.inquiry}><CampaignInquiryForm campaign={campaign} /></div></div>
       </section>
+      {!laneway ? (
+        <section className={`${styles.container} ${styles.budgetFitSection}`} aria-label="Finding a home that fits">
+          <BudgetFitMessage tone="dark" />
+        </section>
+      ) : null}
       <section className={`${styles.container} ${styles.opening}`}>
         <div className={styles.openingCopy}><p className={styles.kicker}>Exceptional Design. Lasting Value.</p><h2>{laneway ? <>A second home.<br /><span>A considered next step.</span></> : <>Quality, durability<br /><span>& lasting value.</span></>}</h2><p className={styles.lead}>{laneway ? "Room for family. A place of your own. A new possibility for land you already have." : "An expensive home isn’t necessarily a better home. Quality, reliability and longevity should be fundamental to every home."}</p><p>{laneway ? "A well-designed additional home begins with understanding the property. We’ll discuss your municipality, goals and timing before considering suitable models, supply scope and Canadian construction requirements." : "We consider architectural quality, manufacturing efficiency, energy performance, serviceability and maintenance together. The aim is a beautiful home with intelligent value over its lifetime."}</p><div className={styles.proof}><article><h3>Design with intention</h3><p>{laneway ? "Compact spaces planned around everyday life." : "Architecture, materials and finishes considered as a whole."}</p></article><article><h3>Manufacturing experience</h3><p>Our founder brings 35+ years in international manufacturing, sourcing, importing and commercial operations.</p></article><article><h3>A coordinated pathway</h3><p>Engineered housing systems, procurement and Canadian construction responsibilities scoped around your project.</p></article></div></div>
       </section>

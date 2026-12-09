@@ -13,6 +13,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRef, useState } from "react";
 
+import { BudgetFitMessage } from "@/components/budget-fit-message";
 import { HomeExteriorLightbox } from "@/components/home-exterior-lightbox";
 import { RevealText } from "@/components/reveal-text";
 import {
@@ -145,6 +146,8 @@ export function ModelShowcase({
             ) : null}
           </p>
         </div>
+
+        <BudgetFitMessage className="mt-8" />
 
         <div className="flex flex-col gap-7 py-8 lg:py-10 xl:flex-row xl:items-end xl:justify-between">
           <div className="flex flex-wrap gap-x-7 gap-y-3" aria-label="Filter models">
