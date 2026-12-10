@@ -142,8 +142,8 @@ export default function ModularHousingPage() {
             <figure className="mt-16 sm:mt-24">
               <div className={styles.exteriorFrame}>
                 <picture>
-                  <source media="(max-width: 767px)" srcSet={`${imageRoot}/single-module-exterior-mobile.webp`} />
-                  <Image src={`${imageRoot}/single-module-exterior-desktop.webp`} alt="Illustrative concept of a contemporary self-contained modular residence in a forest setting" fill sizes="(max-width: 767px) 100vw, 92vw" className={styles.coverImage} />
+                  <source media="(max-width: 767px)" srcSet={`${imageRoot}/single-module-charcoal-mobile.webp`} />
+                  <Image src={`${imageRoot}/single-module-charcoal-desktop.webp`} alt="Illustrative concept of a charcoal-clad single-module residence with generous glazing among trees" fill sizes="(max-width: 767px) 100vw, 92vw" className={styles.coverImage} />
                 </picture>
               </div>
               <figcaption className={`${styles.caption} ${styles.darkCaption}`}><span>A residence of its own / Single-module concept</span><span>Illustrative architectural concept</span></figcaption>

@@ -41,7 +41,7 @@
 }
 
 .multiImageFrame { aspect-ratio: 1586 / 992; }
-.exteriorFrame { aspect-ratio: 1586 / 992; }
+.exteriorFrame { aspect-ratio: 1585 / 992; }
 .livingFrame { aspect-ratio: 1774 / 887; }
 .bedroomFrame { aspect-ratio: 3 / 2; }
 .bathroomFrame { aspect-ratio: 3 / 2; }
@@ -96,7 +96,7 @@
 
   .multiImageFrame { aspect-ratio: 4 / 5; }
   .multiImageFrame .coverImage { object-position: 58% center; }
-  .exteriorFrame { aspect-ratio: 941 / 1672; }
+  .exteriorFrame { aspect-ratio: 1322 / 992; }
   .livingFrame { aspect-ratio: 1122 / 1402; }
   .bedroomFrame,
   .bathroomFrame { aspect-ratio: 4 / 3; }
