@@ -1,22 +1,4 @@
-import {
-  ArrowDown,
-  ArrowUpRight,
-  BadgeCheck,
-  Building2,
-  ClipboardCheck,
-  Droplets,
-  Factory,
-  Fan,
-  Flame,
-  HardHat,
-  House,
-  PanelsTopLeft,
-  Ruler,
-  ShieldCheck,
-  ThermometerSnowflake,
-  Truck,
-  Zap,
-} from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -24,32 +6,11 @@ import Link from "next/link";
 import { HeadlineReveal } from "@/components/headline-reveal";
 import { SiteHeader } from "@/components/site-header";
 
+import { ModularEngineeringSection } from "./modular-engineering-section";
 import styles from "./modular-housing.module.css";
 
 const imageRoot = "/images/modular-housing";
 const inquiryHref = "/plan-a-housing-project";
-
-const standards = [
-  { title: "CSA A277", description: "Certified factory manufacturing, independent inspections and quality assurance.", icon: Factory },
-  { title: "Canadian Building Codes", description: "Applicable national, provincial, territorial and local building requirements.", icon: Building2 },
-  { title: "Structural Engineering", description: "Project-specific Canadian wind, snow, seismic and structural loading requirements.", icon: Ruler },
-  { title: "Structural Steel and Welding", description: "Applicable CSA S16, CSA S136, CSA W47.1 and CSA W59 standards where steel systems are used.", icon: ShieldCheck },
-  { title: "Energy Performance", description: "Climate-appropriate insulation, thermal efficiency, airtightness and high-performance glazing.", icon: ThermometerSnowflake },
-  { title: "Windows and Doors", description: "Applicable NAFS and Canadian Supplement standards for the selected products.", icon: PanelsTopLeft },
-  { title: "Electrical Systems", description: "Canadian Electrical Code requirements and certified electrical components.", icon: Zap },
-  { title: "Plumbing Systems", description: "Applicable Canadian plumbing standards and certified fixtures.", icon: Droplets },
-  { title: "Mechanical Systems", description: "Certified equipment and climate-appropriate heating, ventilation and cooling.", icon: Fan },
-  { title: "Fire and Life Safety", description: "Applicable fire resistance, emergency egress and occupant safety requirements.", icon: Flame },
-  { title: "Manufacturing Quality", description: "Documented inspections, material traceability and rigorous production quality controls.", icon: ClipboardCheck },
-] as const;
-
-const deliverySteps = [
-  { title: "Design & engineering", description: "Architectural design and project-specific engineering.", icon: Ruler },
-  { title: "Factory manufacturing", description: "Certified factory manufacturing.", icon: Factory },
-  { title: "Quality assurance", description: "Independent quality assurance and inspection.", icon: BadgeCheck },
-  { title: "Coordinated delivery", description: "Coordinated transportation and delivery.", icon: Truck },
-  { title: "Permanent installation", description: "Permanent installation through qualified Canadian contractors and trades.", icon: HardHat },
-] as const;
 
 export const metadata: Metadata = {
   title: "Modular Housing",
@@ -228,129 +189,28 @@ export default function ModularHousingPage() {
           </div>
         </section>
 
-        <section id="engineered-for-canada" aria-labelledby="engineered-title" className="scroll-mt-20 bg-[#e7e3d8] px-5 py-24 text-[#0b0c10] sm:px-8 sm:py-32 lg:px-12 lg:py-40">
+        <ModularEngineeringSection />
+
+        <section aria-labelledby="inquiry-title" className="bg-[#ded9cd] px-5 py-14 text-[#0b0c10] sm:px-8 sm:py-16 lg:px-12 lg:py-20">
           <div className="mx-auto max-w-[1504px]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black/50">05 / Engineered for Canada</p>
-            <div className="mt-8 grid gap-12 lg:grid-cols-12 lg:gap-x-8">
-              <h2 id="engineered-title" className="max-w-5xl text-[clamp(3.3rem,7vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.07em] lg:col-span-9">
-                Engineered for Canada. <span className="text-black/38">Built with confidence.</span>
-              </h2>
-              <div className="lg:col-span-7 lg:col-start-5">
-                <p className="border-t border-black/20 pt-7 text-2xl leading-9 tracking-[-0.03em] sm:text-3xl sm:leading-10">
-                  Exceptional architecture deserves exceptional manufacturing.
-                </p>
-                <p className="mt-8 max-w-2xl text-base leading-8 text-black/70 sm:text-lg">
-                  All of House Delivery&apos;s approved modular manufacturing partners hold the applicable Canadian manufacturing certifications and meet rigorous engineering, building performance and quality assurance standards.
-                </p>
-                <p className="mt-5 max-w-2xl text-base leading-8 text-black/70 sm:text-lg">
-                  We work exclusively with appropriately certified modular manufacturing partners.
-                </p>
-                <p className="mt-5 max-w-2xl text-base leading-8 text-black/70 sm:text-lg">
-                  Our approach combines precision factory manufacturing, advanced engineering, climate-appropriate building systems and professional Canadian installation to deliver exceptional quality, durability and lasting value.
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black/48">06 / Begin a conversation</p>
+            <div className="mt-6 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
+              <div>
+                <h2 id="inquiry-title" className="max-w-2xl text-[clamp(2rem,3.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.055em]">
+                  Planning a modular housing project?
+                </h2>
+                <p className="mt-4 max-w-2xl text-base leading-7 text-black/70 sm:text-lg">
+                  We welcome the opportunity to discuss your vision.
                 </p>
               </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="canadian-standards" aria-labelledby="standards-title" className="scroll-mt-20 px-5 py-24 sm:px-8 sm:py-32 lg:px-12 lg:py-40">
-          <div className="mx-auto max-w-[1504px]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5c29f]">06 / Standards & quality</p>
-            <div className="mt-8 grid gap-10 lg:grid-cols-12 lg:gap-x-8">
-              <h2 id="standards-title" className="max-w-5xl text-[clamp(3.3rem,7vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.07em] lg:col-span-8">
-                Canadian standards. <span className="text-white/45">Uncompromising quality.</span>
-              </h2>
-              <p className="max-w-xl border-t border-white/25 pt-7 text-base leading-8 text-white/75 sm:text-lg lg:col-span-4 lg:col-start-9 lg:self-end">
-                A disciplined framework connects certified manufacturing with the engineering, systems and inspections each project requires.
-              </p>
-            </div>
-
-            <div className="mt-16 grid border-t border-white/20 sm:grid-cols-2 lg:mt-24 lg:grid-cols-3">
-              {standards.map(({ title, description, icon: Icon }, index) => (
-                <article key={title} className="flex min-h-44 flex-col justify-between gap-6 border-b border-white/20 px-0 py-7 sm:min-h-56 sm:border-r sm:px-6 lg:min-h-64 lg:px-8 [&:nth-child(2n)]:sm:border-r-0 [&:nth-child(2n)]:lg:border-r [&:nth-child(3n)]:lg:border-r-0">
-                  <div className="flex items-start justify-between gap-5 text-[#d5c29f]">
-                    <Icon aria-hidden="true" className="size-6 stroke-[1.25]" />
-                    <span className="text-[10px] font-semibold tracking-[0.16em] text-white/45">{String(index + 1).padStart(2, "0")}</span>
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-medium tracking-[-0.035em] sm:text-2xl">{title}</h3>
-                    <p className="mt-3 max-w-sm text-sm leading-6 text-white/62 sm:text-base sm:leading-7">{description}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-            <p className="mt-8 max-w-3xl text-sm leading-7 text-white/55 sm:text-base">
-              Factory certification governs manufacturing. Qualified Canadian professionals separately address project-specific engineering and building-code compliance, with permits and approvals determined by the applicable authority.
-            </p>
-          </div>
-        </section>
-
-        <section id="canadian-living" aria-labelledby="living-title" className="scroll-mt-20 bg-[#ded9cd] px-5 py-24 text-[#0b0c10] sm:px-8 sm:py-32 lg:px-12 lg:py-40">
-          <div className="mx-auto max-w-[1504px]">
-            <div className="flex items-center justify-between gap-6">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black/50">07 / Designed for Canadian living</p>
-              <House aria-hidden="true" className="size-8 stroke-1 text-black/35" />
-            </div>
-            <div className="mt-8 grid gap-12 lg:grid-cols-12 lg:gap-x-8">
-              <h2 id="living-title" className="max-w-5xl text-[clamp(3.3rem,7vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.07em] lg:col-span-9">
-                Designed for <span className="text-black/38">Canadian living.</span>
-              </h2>
-              <div className="border-t border-black/20 pt-7 lg:col-span-7 lg:col-start-6">
-                <p className="text-xl leading-9 tracking-[-0.025em] text-black/80 sm:text-2xl sm:leading-10">
-                  Permanent residential construction, thoughtfully engineered for Canada&apos;s diverse climates, including northern and remote communities.
-                </p>
-                <p className="mt-7 max-w-2xl text-base leading-8 text-black/65 sm:text-lg">
-                  Climate-appropriate building systems bring thermal comfort, durability and energy efficiency together with intelligent architectural design. Each solution is developed for its location, use and project requirements.
-                </p>
-              </div>
-            </div>
-            <div className="mt-20 grid gap-4 border-t border-black/20 pt-6 text-[10px] font-semibold uppercase tracking-[0.15em] text-black/55 sm:grid-cols-4 lg:mt-28">
-              <span>Permanent residences</span><span>Thermal comfort</span><span>Lasting durability</span><span>Energy efficiency</span>
-            </div>
-          </div>
-        </section>
-
-        <section id="delivery-approach" aria-labelledby="delivery-title" className="scroll-mt-20 px-5 py-24 sm:px-8 sm:py-32 lg:px-12 lg:py-40">
-          <div className="mx-auto max-w-[1504px]">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#d5c29f]">08 / An integrated approach</p>
-            <h2 id="delivery-title" className="mt-8 max-w-6xl text-[clamp(3.3rem,7vw,7.5rem)] font-medium leading-[0.88] tracking-[-0.07em]">
-              From precision manufacturing <span className="text-white/45">to permanent installation.</span>
-            </h2>
-            <ol className="mt-16 grid border-t border-white/20 sm:grid-cols-2 lg:mt-24 lg:grid-cols-5">
-              {deliverySteps.map(({ title, description, icon: Icon }, index) => (
-                <li key={title} className="flex min-h-44 flex-col justify-between gap-6 border-b border-white/20 py-7 sm:min-h-52 sm:border-r sm:px-6 lg:min-h-64 lg:px-5 [&:nth-child(2n)]:sm:border-r-0 [&:nth-child(2n)]:lg:border-r [&:last-child]:lg:border-r-0">
-                  <div className="flex items-start justify-between gap-4 text-[#d5c29f]">
-                    <Icon aria-hidden="true" className="size-6 stroke-[1.25]" />
-                    <span className="text-[10px] font-semibold tracking-[0.16em] text-white/45">{String(index + 1).padStart(2, "0")}</span>
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-medium leading-6 tracking-[-0.03em]">{title}</h3>
-                    <p className="mt-3 text-sm leading-6 text-white/62">{description}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        <section aria-labelledby="inquiry-title" className="bg-[#ded9cd] px-5 py-24 text-[#0b0c10] sm:px-8 sm:py-32 lg:px-12 lg:py-40">
-          <div className="mx-auto grid max-w-[1504px] gap-12 lg:grid-cols-12 lg:gap-x-8">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-black/48 lg:col-span-3">09 / Begin a conversation</p>
-            <div className="lg:col-span-8 lg:col-start-5">
-              <h2 id="inquiry-title" className="max-w-5xl text-[clamp(3.2rem,6.7vw,7.3rem)] font-medium leading-[0.9] tracking-[-0.07em]">
-                The future of housing <span className="text-black/38">is taking shape.</span>
-              </h2>
-              <p className="mt-8 max-w-2xl text-lg leading-8 text-black/70 sm:text-xl sm:leading-9">
-                Our modular housing collection is taking shape, with architectural designs, specifications and additional information being progressively added.
-              </p>
-              <p className="mt-5 max-w-2xl text-lg leading-8 text-black/70 sm:text-xl sm:leading-9">
-                Planning a modular housing project? We welcome the opportunity to discuss your vision.
-              </p>
-              <Link href={inquiryHref} className="group mt-10 inline-flex min-h-14 items-center justify-between gap-10 bg-[#0b0c10] px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[#373a42] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0b0c10]">
+              <Link href={inquiryHref} className="group inline-flex min-h-14 items-center justify-between gap-10 bg-[#0b0c10] px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-[#373a42] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0b0c10]">
                 Discuss Your Modular Housing Project
                 <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none" />
               </Link>
             </div>
+            <p className="mt-12 max-w-3xl border-t border-black/20 pt-5 text-sm leading-6 text-black/55">
+              Our modular housing collection is taking shape, with architectural designs, specifications and additional information being progressively added.
+            </p>
           </div>
         </section>
       </main>

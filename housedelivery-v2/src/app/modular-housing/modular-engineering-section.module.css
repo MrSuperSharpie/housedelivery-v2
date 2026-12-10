@@ -1,0 +1,190 @@
+.section {
+  scroll-margin-top: 5rem;
+  background: #e7e3d8;
+  color: #0b0c10;
+  padding: clamp(4rem, 6vw, 6.5rem) clamp(1.25rem, 3.3vw, 3rem);
+}
+
+.inner {
+  max-width: 1504px;
+  margin-inline: auto;
+}
+
+.eyebrow {
+  color: rgb(11 12 16 / .52);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.heading {
+  margin-top: 1.5rem;
+  font-size: clamp(3.2rem, 7vw, 7rem);
+  font-weight: 500;
+  letter-spacing: -.07em;
+  line-height: .9;
+}
+
+.certificationStatement {
+  max-width: 68ch;
+  margin-top: 1.5rem;
+  color: rgb(11 12 16 / .72);
+  font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+  line-height: 1.65;
+}
+
+.topicLayout {
+  display: grid;
+  grid-template-columns: minmax(220px, .34fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, 4.5rem) minmax(0, 1fr);
+  column-gap: clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(2.75rem, 4vw, 4.5rem);
+  border-top: 1px solid rgb(11 12 16 / .2);
+}
+
+.topicPair { display: contents; }
+
+.topicButton {
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .7rem;
+  width: 100%;
+  min-height: 4.5rem;
+  border: 0;
+  border-bottom: 1px solid rgb(11 12 16 / .2);
+  background: transparent;
+  color: rgb(11 12 16 / .55);
+  cursor: pointer;
+  font-size: clamp(.95rem, 1.2vw, 1.18rem);
+  font-weight: 500;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+  text-align: left;
+  transition: color .3s cubic-bezier(.16, 1, .3, 1), border-color .3s cubic-bezier(.16, 1, .3, 1);
+}
+
+.topicPair[data-topic-index="0"] .topicButton { grid-row: 1; }
+.topicPair[data-topic-index="1"] .topicButton { grid-row: 2; }
+.topicPair[data-topic-index="2"] .topicButton { grid-row: 3; }
+
+.topicButton:hover,
+.topicButton[aria-expanded="true"] {
+  border-bottom-color: #78613c;
+  color: #0b0c10;
+}
+
+.topicButton:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid #78613c;
+  outline-offset: -2px;
+}
+
+.topicNumber {
+  color: #78613c;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .15em;
+}
+
+.chevron { display: none; }
+
+.topicPanel {
+  grid-column: 2;
+  grid-row: 1 / 5;
+  min-width: 0;
+  padding-top: 1.4rem;
+}
+
+.topicPanel[hidden] { display: none; }
+
+.panelLead {
+  max-width: 62ch;
+  font-size: clamp(1.1rem, 1.7vw, 1.45rem);
+  line-height: 1.5;
+  letter-spacing: -.02em;
+}
+
+.detailList,
+.stepList {
+  margin-top: 1.75rem;
+  border-top: 1px solid rgb(11 12 16 / .2);
+}
+
+.detailRow {
+  display: grid;
+  grid-template-columns: minmax(140px, .35fr) minmax(0, 1fr);
+  gap: 1.25rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid rgb(11 12 16 / .16);
+}
+
+.detailRow h3,
+.stepList h3 {
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.detailRow p,
+.stepList p,
+.panelFootnote {
+  color: rgb(11 12 16 / .68);
+  font-size: .95rem;
+  line-height: 1.65;
+}
+
+.panelFootnote { margin-top: 1.25rem; }
+
+.stepList { list-style: none; padding: 0; }
+
+.stepList li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: .95rem 0;
+  border-bottom: 1px solid rgb(11 12 16 / .16);
+}
+
+.stepNumber {
+  padding-top: .2rem;
+  color: #78613c;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .15em;
+}
+
+.stepList p { margin-top: .2rem; }
+
+@media (max-width: 1050px) {
+  .detailRow { display: block; }
+  .detailRow p { margin-top: .3rem; }
+}
+
+@media (max-width: 767px) {
+  .section { padding-block: 4rem; }
+  .heading { font-size: clamp(3rem, 12vw, 4rem); }
+  .certificationStatement { margin-top: 1.25rem; }
+  .topicLayout { display: block; margin-top: 2.5rem; }
+  .topicPair { display: block; }
+  .topicButton { font-size: 1rem; }
+  .chevron {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+    transition: transform .3s cubic-bezier(.16, 1, .3, 1);
+  }
+  .topicButton[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+  .topicPanel { padding: 1.25rem 0 2rem; }
+  .detailList,
+  .stepList { margin-top: 1.5rem; }
+  .stepList li { gap: .6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topicButton,
+  .chevron { transition: none; }
+}
