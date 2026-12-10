@@ -64,9 +64,6 @@ function TopicContent({ topic }: { topic: TopicId }) {
   if (topic === "factory") {
     return (
       <div className={styles.panelContent}>
-        <p className={styles.panelLead}>
-          We work exclusively with appropriately certified modular manufacturing partners.
-        </p>
         <div className={styles.detailList}>
           <div className={styles.detailRow}>
             <h3>CSA A277</h3>
@@ -162,7 +159,7 @@ export function ModularEngineeringSection() {
         <p className={styles.eyebrow}>05 / Engineered for Canada</p>
         <h2 id="engineered-title" className={styles.heading}>Engineered for Canada</h2>
         <p className={styles.certificationStatement}>
-          All of House Delivery&apos;s approved modular manufacturing partners hold the applicable Canadian manufacturing certifications and meet rigorous engineering, building performance and quality assurance standards.
+          House Delivery works exclusively with modular manufacturing partners that meet applicable Canadian certification, engineering, building performance and quality assurance requirements.
         </p>
 
         <div className={styles.topicLayout} role="group" aria-label="Engineering topics">
