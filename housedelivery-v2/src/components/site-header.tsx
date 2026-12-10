@@ -12,6 +12,7 @@ import { usePlannerHomeViewContext } from "@/lib/use-planner-home-view-context";
 
 const links = [
   { label: "Homes", href: "/#home-types" },
+  { label: "Modular Housing", href: "/modular-housing" },
   { label: "Inclusions", href: "/inclusions" },
   { label: "How it works", href: "/how-it-works" },
   { label: "First Nations", href: "/first-nations-inspired" },
@@ -71,7 +72,7 @@ export function SiteHeader({
         </Link>
 
         <nav
-          className="hidden items-center gap-4 lg:flex xl:gap-5 2xl:gap-7"
+          className="hidden items-center gap-4 xl:flex xl:gap-5 2xl:gap-7"
           aria-label="Primary"
         >
           {links.map((link) => (
@@ -96,7 +97,7 @@ export function SiteHeader({
           {showProjectReviewAction ? (
             <Link
               href="/plan-a-housing-project"
-              className="hidden whitespace-nowrap border border-white bg-white px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0b0c10] transition-colors hover:bg-transparent hover:text-white lg:block xl:px-5 xl:text-[10px] 2xl:text-[11px] 2xl:tracking-[0.16em]"
+              className="hidden whitespace-nowrap border border-white bg-white px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0b0c10] transition-colors hover:bg-transparent hover:text-white xl:block xl:px-5 xl:text-[10px] 2xl:text-[11px] 2xl:tracking-[0.16em]"
             >
               Start your project
             </Link>
@@ -104,7 +105,7 @@ export function SiteHeader({
           <button
             ref={menuButton}
             type="button"
-            className="grid size-11 place-items-center lg:hidden"
+            className="grid size-11 place-items-center xl:hidden"
             onClick={() => setIsOpen((open) => !open)}
             aria-expanded={isOpen}
             aria-controls="mobile-navigation"
@@ -118,7 +119,7 @@ export function SiteHeader({
       <nav
         id="mobile-navigation"
         className={cn(
-          "overflow-y-auto overscroll-contain border-t border-white/10 bg-[#0b0c10] transition-[max-height,opacity] duration-300 lg:hidden",
+          "overflow-y-auto overscroll-contain border-t border-white/10 bg-[#0b0c10] transition-[max-height,opacity] duration-300 xl:hidden",
           isOpen
             ? "visible max-h-[calc(100dvh-76px)] opacity-100"
             : "invisible max-h-0 opacity-0",

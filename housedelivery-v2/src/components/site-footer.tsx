@@ -24,6 +24,9 @@ export function SiteFooter() {
               <Link className={footerLinkClassName} href="/#models">
                 Home models
               </Link>
+              <Link className={footerLinkClassName} href="/modular-housing">
+                Modular Housing
+              </Link>
               <Link className={footerLinkClassName} href="/inclusions">
                 Inclusions Library
               </Link>
