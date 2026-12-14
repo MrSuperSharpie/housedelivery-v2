@@ -263,9 +263,10 @@ video {
   color: #ead1a7;
   font-size: 24px;
 }
-#theatre.still #close:not(:focus-visible) {
-  opacity: 0;
-  pointer-events: none;
+@media (hover: hover) and (pointer: fine) {
+  #theatre.still #close:not(:focus-visible):not(:hover) {
+    opacity: 0;
+  }
 }
 #tools button:hover,
 #again:hover {

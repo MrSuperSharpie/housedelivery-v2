@@ -29854,6 +29854,7 @@ void main() {
   var lastView = new Matrix4();
   var lastProjection = new Matrix4();
   function draw() {
+    if (explore) document.body.classList.toggle("zoomed", zoom > 1.03);
     if (!explore || previous !== p || stage < 0) ui();
     prepare();
     if (previous !== p || wasReturning !== time >= 42) {

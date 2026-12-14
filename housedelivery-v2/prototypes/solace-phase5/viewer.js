@@ -360,6 +360,7 @@ const lastView = new T.Matrix4(),
   lastProjection = new T.Matrix4();
 function draw() {
   // Camera-only updates do not change captions or disclosure text.
+  if (explore) document.body.classList.toggle("zoomed", zoom > 1.03);
   if (!explore || previous !== p || stage < 0) ui();
   prepare();
   if (previous !== p || wasReturning !== time >= 42) {

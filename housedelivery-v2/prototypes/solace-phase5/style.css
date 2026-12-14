@@ -1034,3 +1034,27 @@ footer small {
     top: -9.5px;
   }
 }
+
+/* Preserve the reading area when an enlarged detail reaches the controls. */
+.explore.zoomed header,
+.explore.zoomed footer,
+.explore.zoomed #hints {
+  isolation: isolate;
+}
+.explore.zoomed header::before,
+.explore.zoomed footer::before,
+.explore.zoomed #hints::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0 -8vw -22px;
+  background: linear-gradient(#f8f7f3 0%, #f8f7f3f7 calc(100% - 24px), transparent);
+}
+.explore.zoomed #hints::before {
+  top: -12px;
+}
+.explore.zoomed footer::before {
+  inset: -32px 0 -8vh;
+  background: linear-gradient(transparent, #f8f7f3f7 34px, #f3f1ec 100%);
+}
