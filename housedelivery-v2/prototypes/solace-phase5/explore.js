@@ -1,72 +1,66 @@
-// Loaded only in direct exploration mode. The original film has its own transport.
-export function exploration({ reset, cancel }) {
-  document.body.classList.add("explore");
-  const actions = document.querySelector(".actions");
-  const scrub = document.querySelector(".scrub");
-  const touch = matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints;
-  const svg = (paths) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths + "</svg>";
-  const play = svg('<path d="M7 4l12 8-12 8z" fill="currentColor"/>');
-  actions.insertAdjacentHTML(
-    "afterbegin",
-    '<a href="/experience?film" class="film">' + play + "Watch the Film</a>",
-  );
-  actions.insertAdjacentHTML(
+import { cinematicEase as fade } from "./timing.js";
+
+// The invitation has its own clock. It never extends, seeks or retimes the score.
+export function exploration(take, resume) {
+  const body = document.body;
+  const byId = (id) => document.getElementById(id);
+  const button = document.createElement("button");
+  button.id = "take";
+  button.disabled = true;
+  button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>Take Control</span>`;
+  document.querySelector(".actions").prepend(button);
+  button.onclick = () => (body.classList.contains("explore") ? resume() : take(false));
+  if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen)
+    byId("full").hidden = true;
+  byId("caption").insertAdjacentHTML(
     "beforeend",
-    '<button id="help" title="Interaction hints" aria-label="Interaction hints" aria-controls="hints" aria-expanded="true">?</button>',
+    `
+    <div id="invite" aria-live="polite">
+      <strong>Now, it’s your turn.</strong>
+      <span>Rotate. Zoom. Take it apart. <br>Put it back together.</span>
+    </div>`,
   );
-  actions.querySelector(".film").addEventListener("click", () => {
-    try {
-      sessionStorage.setItem("solace-film", String(Date.now()));
-    } catch {
-      /* Use the poster page. */
-    }
-  });
-  document.querySelector("#reset").append("Reset View");
-  document.querySelector("#reset").onclick = reset;
-  const gestures = [
-    [
-      '<path d="M3 10c0-8 18-8 18 0m-3-2 3 3 2-4M9 21l-5-6c-1-2 1-3 3-1l2 1V9a1.5 1.5 0 0 1 3 0v4l5-1c3 0 3 3 2 6l-1 3"/>',
-      touch ? "Swipe to rotate" : "Drag to rotate",
-    ],
-    [
-      '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
-      touch ? "Pinch to zoom" : "Scroll to zoom",
-    ],
-    [
-      '<path d="M2 7h9m5 0h6M2 17h4m5 0h11"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
-      touch ? "Slide to take the home apart" : "Move the slider to take the home apart",
-    ],
-  ];
+  const invite = byId("invite");
+  const guide = document.createElement("div");
+  guide.id = "guide";
+  guide.textContent = navigator.maxTouchPoints
+    ? "Swipe to rotate · Pinch to zoom"
+    : "Drag to rotate · Scroll to zoom";
+  byId("caption").after(guide);
   document
-    .querySelector("header")
-    .insertAdjacentHTML(
-      "afterend",
-      '<aside id="hints">' +
-        gestures.map(([icon, label]) => "<span>" + svg(icon) + label + "</span>").join("") +
-        "</aside>",
-    );
-  scrub.insertAdjacentHTML("afterbegin", '<div class="guide">Slide to reveal what goes into a home.</div>');
-  const hints = document.querySelector("#hints");
-  const help = document.querySelector("#help");
-  function show(on) {
-    hints.classList.toggle("dismissed", !on);
-    hints.setAttribute("aria-hidden", String(!on));
-    help.setAttribute("aria-expanded", String(on));
+    .querySelector(".scrub")
+    .insertAdjacentHTML("afterbegin", '<div id="hint">Drag to take the home apart.</div>');
+  byId("progress").setAttribute("aria-describedby", "hint");
+  let inviting = false;
+  function show(elapsed, automatic, reduced) {
+    const t = reduced ? 10 : elapsed - (automatic ? 1.55 : 0.2);
+    body.style.setProperty("--tools", fade((t + 0.32) / 0.84));
+    body.style.setProperty("--guide", fade((t - 0.95) / 0.95));
+    invite.firstElementChild.style.opacity = fade(t / 1.15);
+    invite.lastElementChild.style.opacity = fade((t - 0.63) / 1.1);
   }
-  help.onclick = () => show(hints.classList.contains("dismissed"));
-  const engage = () => {
-    cancel();
-    if (!hints.classList.contains("dismissed")) show(false);
+  function mode(active, automatic = false) {
+    inviting = active;
+    body.classList.toggle("explore", active);
+    body.classList.toggle("inviting", active);
+    button.hidden = active && automatic;
+    button.lastElementChild.textContent = active ? "Resume" : "Take Control";
+    if (active) show(0, automatic, false);
+    else body.classList.remove("zoomed");
+  }
+  function engage() {
+    if (!inviting) return;
+    inviting = false;
+    body.classList.remove("inviting");
+    body.style.setProperty("--tools", 1);
+  }
+  return {
+    button,
+    show,
+    mode,
+    engage,
+    get inviting() {
+      return inviting;
+    },
   };
-  const scene = document.querySelector("#scene");
-  scene.addEventListener("pointerdown", cancel);
-  scene.addEventListener("pointermove", (e) => {
-    if (e.buttons) engage();
-  });
-  scene.addEventListener("wheel", engage, { passive: true });
-  scene.addEventListener("keydown", (e) => {
-    if (/^(Arrow|[+=-])/.test(e.key)) engage();
-  });
-  scrub.addEventListener("pointerdown", cancel);
-  scrub.addEventListener("input", engage);
 }

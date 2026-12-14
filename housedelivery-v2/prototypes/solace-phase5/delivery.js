@@ -139,15 +139,26 @@ export function delivery(layer, renderer, scene, model) {
     c.clearRect(0, 0, width, height);
     return { width, height };
   }
+  // Geometry is stable until the viewport, type or footer changes. Reading
+  // these after writing caption opacity every frame forces synchronous layout.
+  let bounds;
+  function measure() {
+    if (!bounds) {
+      const controls = document.querySelector(".controls");
+      bounds = {
+        logo: element("mark").getBoundingClientRect().bottom,
+        end: (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top,
+        footer: document.querySelector("footer").getBoundingClientRect().top,
+      };
+    }
+    return bounds;
+  }
   function detail(seconds, viewport = prepare(), fade = 1) {
     const { width, height } = viewport;
-    const top =
-      width <= height
-        ? element("study").getBoundingClientRect().bottom + 6
-        : element("mark").getBoundingClientRect().bottom;
-    const controls = document.querySelector(".controls");
-    const bottom =
-      (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 12;
+    const box = measure();
+    if (width <= height && box.study == null) box.study = element("study").getBoundingClientRect().bottom + 6;
+    const top = width <= height ? box.study : box.logo;
+    const bottom = box.end - 12;
     stage ??= logistics(model, scene.environment);
     stage.study(seconds, renderer, width, height, top, bottom);
     alpha(fade * ease(seconds, 0, 0.75) * (1 - ease(seconds, 3.62, 4.38)), () =>
@@ -158,12 +169,11 @@ export function delivery(layer, renderer, scene, model) {
     const { width, height } = prepare();
     const portrait = width / height < 0.99,
       small = height < 570 && !portrait;
-    const top = element("mark").getBoundingClientRect().bottom + Math.min(20, height * 0.021);
-    const controls = document.querySelector(".controls");
-    const end =
-      (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 10;
+    const box = measure();
+    const top = box.logo + Math.min(20, height * 0.021);
+    const end = box.end - 10;
     const h = end - top;
-    const finalEnd = document.querySelector("footer").getBoundingClientRect().top;
+    const finalEnd = box.footer;
     const final = [width / 2, (top + finalEnd) / 2, Math.min(width * 0.028, (finalEnd - top) * 0.051)];
     const font = Math.min(width * (portrait ? 0.048 : 0.03), h * (portrait ? 0.05 : 0.065), 55);
     const titleY = top + h * 0.006;
@@ -270,6 +280,9 @@ export function delivery(layer, renderer, scene, model) {
   return {
     render,
     detail,
+    resize() {
+      bounds = null;
+    },
     dispose() {
       stage?.dispose();
     },

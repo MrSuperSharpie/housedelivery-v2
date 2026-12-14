@@ -138,7 +138,8 @@ export function finish(layer, photo, logo, phases) {
   const ctx = layer.getContext("2d");
   const title = titles(phases[11]);
   const shades = new Map();
-  let settled = "";
+  let settled = "",
+    still = "";
   const gradient = (y, span, color) => {
     const old = shades.get(y === 0);
     if (old && old.span === span && old.color === color) {
@@ -154,7 +155,7 @@ export function finish(layer, photo, logo, phases) {
     ctx.fillStyle = shade;
     ctx.fillRect(0, y, innerWidth, span);
   };
-  return (t, reduced, paused, showOpening) => {
+  function render(t, reduced, paused, showOpening) {
     const layout = composition(photo);
     const { w, h, width, height, cy, matte } = layout;
     const clock = secondsAt(t);
@@ -184,6 +185,12 @@ export function finish(layer, photo, logo, phases) {
     const edge = 1 - (1 - opacity) ** 3;
     layer.style.opacity = edge;
     document.body.classList.toggle("photograph", edge > 0.18 && !matte);
+    // The launch text still animates over the stationary photograph.
+    // Keep the decoded image and both gradients on the canvas until branding starts.
+    const frozen =
+      t >= ending.photo + 4 && t < ending.brand ? [w, h, reduced, devicePixelRatio].join("/") : "";
+    if (frozen && frozen === still) return;
+    still = frozen;
     if (!opacity) return;
     const ratio = Math.min(devicePixelRatio, 2);
     if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
@@ -259,5 +266,9 @@ export function finish(layer, photo, logo, phases) {
       y + (stacked ? logoHeight / 2 + font * 0.39 : font * 0.08),
     );
     ctx.restore();
+  }
+  render.invalidate = () => {
+    settled = still = "";
   };
+  return render;
 }

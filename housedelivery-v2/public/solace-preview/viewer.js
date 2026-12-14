@@ -1,73 +1,5 @@
 "use strict";
 (() => {
-  // explore.js
-  function exploration({ reset: reset2, cancel }) {
-    document.body.classList.add("explore");
-    const actions = document.querySelector(".actions");
-    const scrub = document.querySelector(".scrub");
-    const touch = matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints;
-    const svg = (paths2) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths2 + "</svg>";
-    const play = svg('<path d="M7 4l12 8-12 8z" fill="currentColor"/>');
-    actions.insertAdjacentHTML(
-      "afterbegin",
-      '<a href="/experience?film" class="film">' + play + "Watch the Film</a>"
-    );
-    actions.insertAdjacentHTML(
-      "beforeend",
-      '<button id="help" title="Interaction hints" aria-label="Interaction hints" aria-controls="hints" aria-expanded="true">?</button>'
-    );
-    actions.querySelector(".film").addEventListener("click", () => {
-      try {
-        sessionStorage.setItem("solace-film", String(Date.now()));
-      } catch {
-      }
-    });
-    document.querySelector("#reset").append("Reset View");
-    document.querySelector("#reset").onclick = reset2;
-    const gestures = [
-      [
-        '<path d="M3 10c0-8 18-8 18 0m-3-2 3 3 2-4M9 21l-5-6c-1-2 1-3 3-1l2 1V9a1.5 1.5 0 0 1 3 0v4l5-1c3 0 3 3 2 6l-1 3"/>',
-        touch ? "Swipe to rotate" : "Drag to rotate"
-      ],
-      [
-        '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
-        touch ? "Pinch to zoom" : "Scroll to zoom"
-      ],
-      [
-        '<path d="M2 7h9m5 0h6M2 17h4m5 0h11"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
-        touch ? "Slide to take the home apart" : "Move the slider to take the home apart"
-      ]
-    ];
-    document.querySelector("header").insertAdjacentHTML(
-      "afterend",
-      '<aside id="hints">' + gestures.map(([icon, label]) => "<span>" + svg(icon) + label + "</span>").join("") + "</aside>"
-    );
-    scrub.insertAdjacentHTML("afterbegin", '<div class="guide">Slide to reveal what goes into a home.</div>');
-    const hints = document.querySelector("#hints");
-    const help = document.querySelector("#help");
-    function show(on) {
-      hints.classList.toggle("dismissed", !on);
-      hints.setAttribute("aria-hidden", String(!on));
-      help.setAttribute("aria-expanded", String(on));
-    }
-    help.onclick = () => show(hints.classList.contains("dismissed"));
-    const engage = () => {
-      cancel();
-      if (!hints.classList.contains("dismissed")) show(false);
-    };
-    const scene2 = document.querySelector("#scene");
-    scene2.addEventListener("pointerdown", cancel);
-    scene2.addEventListener("pointermove", (e) => {
-      if (e.buttons) engage();
-    });
-    scene2.addEventListener("wheel", engage, { passive: true });
-    scene2.addEventListener("keydown", (e) => {
-      if (/^(Arrow|[+=-])/.test(e.key)) engage();
-    });
-    scrub.addEventListener("pointerdown", cancel);
-    scrub.addEventListener("input", engage);
-  }
-
   // node_modules/three/build/three.core.js
   /**
    * @license
@@ -27133,13 +27065,19 @@ void main() {
       }
       return { visible: visible2, alpha };
     }
+    let shadowsChanged;
     function pose(progress, portrait, returning) {
+      shadowsChanged = false;
       const { visible: visible2, alpha } = layout(progress, portrait, returning);
       for (const { mesh, parts, mat, lane, transforms } of batches.values()) {
         const opacity = alpha[lane] ?? 1;
+        const cast = mesh.visible && mesh.castShadow;
         mesh.visible = opacity > 1e-3;
         mesh.count = mesh.visible ? parts.length : 0;
-        if (!mesh.visible) continue;
+        if (!mesh.visible) {
+          if (cast) shadowsChanged = true;
+          continue;
+        }
         const surface = mesh.material;
         surface.opacity = materials[mat].opacity * opacity;
         const transparent = surface.opacity < 1;
@@ -27159,6 +27097,7 @@ void main() {
           state.offset.copy(offset);
           moved = true;
         }
+        if (cast !== mesh.castShadow || moved && mesh.castShadow) shadowsChanged = true;
         if (!moved) continue;
         let n = 0;
         for (const part of parts) {
@@ -27183,6 +27122,9 @@ void main() {
       shapes,
       materials,
       pose,
+      get shadowsChanged() {
+        return shadowsChanged;
+      },
       layout,
       dispose() {
         dispose();
@@ -27198,10 +27140,10 @@ void main() {
   var manufacturing = { enter: 0.85, hold: 1, exit: 0.85, gap: 0.2 };
   var declaration = { enter: 0.95, hold: 1.15, exit: 0.95, gap: 0.2 };
   var nextTitle = 2.69;
-  function title(lines, width, referenceWeight, { enter, hold, exit, gap }) {
+  function title(lines, width, referenceWeight, { enter, hold: hold2, exit, gap }) {
     const text = lines.replace("/", lines.includes("-/") ? "" : " ");
     const at = nextTitle;
-    const end = at + enter + hold + exit;
+    const end = at + enter + hold2 + exit;
     nextTitle = end + gap;
     return { at, end, text, lines, width, referenceWeight, enter, exit };
   }
@@ -27313,6 +27255,67 @@ void main() {
     ending.message,
     ending.brand
   ];
+
+  // explore.js
+  function exploration(take2, resume) {
+    const body = document.body;
+    const byId = (id) => document.getElementById(id);
+    const button = document.createElement("button");
+    button.id = "take";
+    button.disabled = true;
+    button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>Take Control</span>`;
+    document.querySelector(".actions").prepend(button);
+    button.onclick = () => body.classList.contains("explore") ? resume() : take2(false);
+    if (!document.documentElement.requestFullscreen && !document.documentElement.webkitRequestFullscreen)
+      byId("full").hidden = true;
+    byId("caption").insertAdjacentHTML(
+      "beforeend",
+      `
+    <div id="invite" aria-live="polite">
+      <strong>Now, it\u2019s your turn.</strong>
+      <span>Rotate. Zoom. Take it apart. <br>Put it back together.</span>
+    </div>`
+    );
+    const invite = byId("invite");
+    const guide = document.createElement("div");
+    guide.id = "guide";
+    guide.textContent = navigator.maxTouchPoints ? "Swipe to rotate \xB7 Pinch to zoom" : "Drag to rotate \xB7 Scroll to zoom";
+    byId("caption").after(guide);
+    document.querySelector(".scrub").insertAdjacentHTML("afterbegin", '<div id="hint">Drag to take the home apart.</div>');
+    byId("progress").setAttribute("aria-describedby", "hint");
+    let inviting = false;
+    function show(elapsed, automatic, reduced) {
+      const t = reduced ? 10 : elapsed - (automatic ? 1.55 : 0.2);
+      body.style.setProperty("--tools", cinematicEase((t + 0.32) / 0.84));
+      body.style.setProperty("--guide", cinematicEase((t - 0.95) / 0.95));
+      invite.firstElementChild.style.opacity = cinematicEase(t / 1.15);
+      invite.lastElementChild.style.opacity = cinematicEase((t - 0.63) / 1.1);
+    }
+    function mode(active, automatic = false) {
+      inviting = active;
+      body.classList.toggle("explore", active);
+      body.classList.toggle("inviting", active);
+      button.hidden = active && automatic;
+      button.lastElementChild.textContent = active ? "Resume" : "Take Control";
+      if (active) show(0, automatic, false);
+      else body.classList.remove("zoomed");
+    }
+    function engage2() {
+      if (!inviting) return;
+      inviting = false;
+      body.classList.remove("inviting");
+      body.style.setProperty("--tools", 1);
+    }
+    return {
+      button,
+      show,
+      mode,
+      engage: engage2,
+      get inviting() {
+        return inviting;
+      }
+    };
+  }
 
   // soundtrack.js
   function soundtrack(button) {
@@ -27537,7 +27540,7 @@ void main() {
     const ctx = layer.getContext("2d");
     const title2 = titles(phases2[11]);
     const shades = /* @__PURE__ */ new Map();
-    let settled = "";
+    let settled = "", still = "";
     const gradient = (y, span, color) => {
       const old = shades.get(y === 0);
       if (old && old.span === span && old.color === color) {
@@ -27553,7 +27556,7 @@ void main() {
       ctx.fillStyle = shade;
       ctx.fillRect(0, y, innerWidth, span);
     };
-    return (t, reduced, paused, showOpening2) => {
+    function render(t, reduced, paused, showOpening2) {
       const layout = composition(photo2);
       const { w, h, width, height, cy, matte } = layout;
       const clock2 = secondsAt(t);
@@ -27570,6 +27573,9 @@ void main() {
       const edge = 1 - (1 - opacity) ** 3;
       layer.style.opacity = edge;
       document.body.classList.toggle("photograph", edge > 0.18 && !matte);
+      const frozen = t >= ending.photo + 4 && t < ending.brand ? [w, h, reduced, devicePixelRatio].join("/") : "";
+      if (frozen && frozen === still) return;
+      still = frozen;
       if (!opacity) return;
       const ratio = Math.min(devicePixelRatio, 2);
       if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
@@ -27635,7 +27641,11 @@ void main() {
         y + (stacked ? logoHeight / 2 + font * 0.39 : font * 0.08)
       );
       ctx.restore();
+    }
+    render.invalidate = () => {
+      settled = still = "";
     };
+    return render;
   }
 
   // basement.js
@@ -28434,11 +28444,24 @@ void main() {
       c.clearRect(0, 0, width, height);
       return { width, height };
     }
+    let bounds;
+    function measure2() {
+      if (!bounds) {
+        const controls2 = document.querySelector(".controls");
+        bounds = {
+          logo: element("mark").getBoundingClientRect().bottom,
+          end: (controls2.offsetHeight ? controls2 : document.querySelector("small")).getBoundingClientRect().top,
+          footer: document.querySelector("footer").getBoundingClientRect().top
+        };
+      }
+      return bounds;
+    }
     function detail(seconds, viewport = prepare2(), fade2 = 1) {
       const { width, height } = viewport;
-      const top = width <= height ? element("study").getBoundingClientRect().bottom + 6 : element("mark").getBoundingClientRect().bottom;
-      const controls = document.querySelector(".controls");
-      const bottom = (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 12;
+      const box = measure2();
+      if (width <= height && box.study == null) box.study = element("study").getBoundingClientRect().bottom + 6;
+      const top = width <= height ? box.study : box.logo;
+      const bottom = box.end - 12;
       stage2 ??= logistics(model2, scene2.environment);
       stage2.study(seconds, renderer2, width, height, top, bottom);
       alpha(
@@ -28449,11 +28472,11 @@ void main() {
     function render(t, houseCamera) {
       const { width, height } = prepare2();
       const portrait = width / height < 0.99, small = height < 570 && !portrait;
-      const top = element("mark").getBoundingClientRect().bottom + Math.min(20, height * 0.021);
-      const controls = document.querySelector(".controls");
-      const end = (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 10;
+      const box = measure2();
+      const top = box.logo + Math.min(20, height * 0.021);
+      const end = box.end - 10;
       const h = end - top;
-      const finalEnd = document.querySelector("footer").getBoundingClientRect().top;
+      const finalEnd = box.footer;
       const final = [width / 2, (top + finalEnd) / 2, Math.min(width * 0.028, (finalEnd - top) * 0.051)];
       const font = Math.min(width * (portrait ? 0.048 : 0.03), h * (portrait ? 0.05 : 0.065), 55);
       const titleY = top + h * 6e-3;
@@ -28552,6 +28575,9 @@ void main() {
     return {
       render,
       detail,
+      resize() {
+        bounds = null;
+      },
       dispose() {
         stage2?.dispose();
       }
@@ -29587,7 +29613,13 @@ void main() {
   var renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
   renderer.shadowMap.enabled = true;
   var captureMode = new URLSearchParams(location.search).has("capture");
-  var explore = !captureMode && new URLSearchParams(location.search).get("mode") === "explore";
+  var explore = false;
+  var bookmark;
+  var handoff;
+  var hold;
+  var demo;
+  var returnPose = false;
+  var controls = captureMode ? null : exploration(take, resumeFilm);
   renderer.shadowMap.autoUpdate = captureMode;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -29650,14 +29682,6 @@ void main() {
   }
   function seek(progress) {
     showOpening = false;
-    resume = null;
-    if (!explore && (time > ending.align || time < opening.model) && !captureMode && !motion.matches) {
-      const layer = $("reveal");
-      layer.animate([{ opacity: layer.style.opacity }, { opacity: 0 }], {
-        duration: 520,
-        easing: "ease-in-out"
-      });
-    }
     scrubbed = true;
     playing = false;
     p = MathUtils.clamp(progress, 0, 1);
@@ -29747,17 +29771,16 @@ void main() {
   }
   var paths;
   var layoutKey;
-  var resume;
   var measure = true;
   function prepare() {
     if (!measure && !captureMode) return;
     measure = false;
-    logoBottom = explore ? $("hints").getBoundingClientRect().bottom : $("mark").getBoundingClientRect().bottom;
+    story.resize();
+    logoBottom = $("mark").getBoundingClientRect().bottom;
     footerTop = document.querySelector("footer").getBoundingClientRect().top;
     const key = [innerWidth, innerHeight, logoBottom, footerTop].join("/");
     if (key === layoutKey) return;
     layoutKey = key;
-    if (explore) return;
     const portrait = innerWidth / innerHeight < 0.86;
     function stops(anchors, returning2) {
       return anchors.map((f) => [
@@ -29773,13 +29796,10 @@ void main() {
   function framing() {
     if (manual || zoom !== 1) {
       fit(visible, manual ? [az, tilt] : defaultAngle(), zoom);
+      if (handoff) blendCamera(handoff);
       return;
     }
-    let pose = sample(paths[Number(time >= 42)], p);
-    if (resume) {
-      const k = ease(resume.elapsed, 0, resume.duration);
-      pose = pose.map((value, i) => MathUtils.lerp(resume.from[i], value, k));
-    }
+    const pose = sample(paths[Number(time >= 42)], p);
     const [, a, b, x, y, z, px, py] = pose;
     const w = innerWidth, h = innerHeight, unit = h / (2 * Math.tan(14 * Math.PI / 180));
     camera.rotation.set(-b, a, 0, "YXZ");
@@ -29807,23 +29827,28 @@ void main() {
     const detail = time >= study.start && time < study.end;
     const plan2 = time >= 26.5 && time < 41.94;
     const studyOpacity = detail ? ease(studyTime(time), 0, 0.75) * (1 - ease(studyTime(time), 3.62, 4)) : 0;
-    $("study").style.opacity = studyOpacity;
-    $("study").hidden = !detail && !(plan2 && storyTime(time) < 22.38);
-    const notice = plan2 ? 1 : ease(exposure(p, time >= 42), 0, 0.34);
+    if (!explore) {
+      $("study").style.opacity = studyOpacity;
+      $("study").hidden = !detail && !(plan2 && storyTime(time) < 22.38);
+    }
+    const notice = plan2 ? 1 : ease(exposure(p, explore ? returnPose : time >= 42), 0, 0.34);
     $("optional").hidden = notice === 0;
     $("optional").style.opacity = ease(notice, 0.4, 1);
     $("standard").style.opacity = 1 - ease(notice, 0, 0.4);
-    $("standard").setAttribute("aria-hidden", String(notice >= 0.4));
+    if (ui.optional !== notice >= 0.4) {
+      ui.optional = notice >= 0.4;
+      $("standard").setAttribute("aria-hidden", String(ui.optional));
+    }
     body.classList.toggle(
       "quiet",
-      playing && (showOpening && time < cues[1] || time >= 47.65) && performance.now() >= awakeUntil
+      (playing || hold != null) && (showOpening && time < cues[1] || time >= 47.65) && performance.now() >= awakeUntil
     );
     body.classList.toggle("advancing", time >= study.start && time < 42);
     body.classList.toggle("signature", index === 11);
     body.classList.toggle("ended", index === 12);
     body.classList.toggle("home", index === 9);
     $("description").hidden = !plan2;
-    $("delivery").hidden = !plan2 && !detail;
+    if (!explore) $("delivery").hidden = !plan2 && !detail;
     const intro = index === 0 && showOpening ? introduction.findLast((cue) => cue.at <= secondsAt(time)) : null;
     const heading = detail ? study.title : intro?.text ?? (index === 0 && !showOpening ? "Finished Home" : phases[index]);
     body.classList.toggle("opening", Boolean(intro));
@@ -29835,12 +29860,15 @@ void main() {
     }
     const textFade = index === 9 ? ease(time, cues[9], 39.43) * (1 - ease(time, 41.88, cues[10])) : transition ? 1 : scrubbed ? 1 : ease(time, cues[index], cues[index] + 0.42) * (1 - (index === 5 ? ease(secondsAt(time), secondsAt(study.start) - 0.32 / 0.85, secondsAt(study.start)) : ease(time, cues[index + 1] - 0.32, cues[index + 1])));
     $("caption").style.opacity = transition && !scrubbed ? 0 : fade2 * textFade;
-    const label = playing ? "Pause" : time >= ending.end ? "Replay" : time > 0 ? "Play" : "Explore the Home";
+    const label = playing ? "Pause" : explore || time >= ending.end ? "Replay" : time > 0 ? "Play" : "Explore the Home";
     if ($("play").title !== label) {
       $("play").title = label;
       $("play").setAttribute("aria-label", label);
       $("play").querySelector("span").textContent = label;
-      $("symbol").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
+      $("symbol").setAttribute(
+        "d",
+        playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : label === "Replay" ? "M4 3v7h7L8.2 7.2A6.5 6.5 0 1 1 6 14H3.8A8.65 8.65 0 1 0 6.7 5.7Z" : "M7 4l13 8-13 8z"
+      );
     }
     if (p === ui.progress && heading === ui.heading) return;
     ui.progress = p;
@@ -29857,15 +29885,16 @@ void main() {
     if (explore) document.body.classList.toggle("zoomed", zoom > 1.03);
     if (!explore || previous !== p || stage < 0) ui();
     prepare();
-    if (previous !== p || wasReturning !== time >= 42) {
-      wasReturning = time >= 42;
-      visible = model.pose(p, innerWidth / innerHeight < 0.86, time >= 42);
+    const returning = explore ? returnPose : time >= 42;
+    if (previous !== p || wasReturning !== returning) {
+      wasReturning = returning;
+      visible = model.pose(p, innerWidth / innerHeight < 0.86, returning);
       previous = p;
-      light.update(p, true, exposure(p, time >= 42));
+      light.update(p, true, exposure(p, returning));
       frameValid = false;
-      renderer.shadowMap.needsUpdate = true;
+      if (model.shadowsChanged) renderer.shadowMap.needsUpdate = true;
     }
-    const plan2 = !$("delivery").hidden;
+    const plan2 = !explore && !$("delivery").hidden;
     framing();
     const local = storyTime(time);
     const detail = time >= study.start && time < study.end;
@@ -29886,22 +29915,115 @@ void main() {
     if (!explore) reveal(time, motion.matches, !playing, showOpening);
     dirty = false;
   }
-  var demoStart;
-  function stopDemo() {
-    demoStart = void 0;
+  function blendCamera({ from, elapsed, automatic }) {
+    const k = cinematicEase(automatic ? (elapsed - 1.22) / 1.62 : elapsed / 0.82);
+    const pivot = new Vector3(0, 1.6, 10.72);
+    const depth = (cam) => -pivot.clone().applyMatrix4(cam.matrixWorldInverse).z;
+    const scale = (cam) => 1 / (depth(cam) * Math.tan(MathUtils.degToRad(cam.fov / 2)));
+    const magnification = MathUtils.lerp(scale(from), scale(camera), k);
+    camera.position.lerp(from.position, 1 - k);
+    camera.quaternion.slerp(from.quaternion, 1 - k);
+    camera.updateMatrixWorld();
+    camera.fov = MathUtils.radToDeg(2 * Math.atan(1 / (depth(camera) * magnification)));
+    const { offsetX, offsetY } = camera.view;
+    const x = from.view.offsetX * innerWidth / from.view.fullWidth;
+    const y = from.view.offsetY * innerHeight / from.view.fullHeight;
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      MathUtils.lerp(x, offsetX, k),
+      MathUtils.lerp(y, offsetY, k),
+      innerWidth,
+      innerHeight
+    );
   }
-  function assembled() {
-    stopDemo();
-    seek(0);
-    manual = true;
-    az = -0.48;
-    tilt = 0.18;
+  var fades = [];
+  function take(automatic) {
+    if (explore || !loading.hidden || captureMode) return;
+    bookmark = time < ending.end ? { time, p, showOpening } : null;
+    hold = null;
+    playing = false;
+    score.sync(secondsAt(time), false);
+    const from = camera.clone();
+    if (time >= ending.photo && !motion.matches) {
+      const push = 1 + 0.025 * ease(time, ending.photo, ending.photo + 4);
+      from.fov = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(from.fov / 2)) / push));
+      from.view.offsetY *= push;
+    }
+    for (const id of ["intro", "launch", "study", "delivery", "reveal"]) {
+      const node = $(id);
+      if (!node.hidden)
+        fades.push(
+          node.animate([{ opacity: node.style.opacity || 1 }, { opacity: 0 }], {
+            duration: motion.matches ? 0 : automatic ? 1800 : 600,
+            easing: "cubic-bezier(.37,0,.63,1)",
+            fill: "forwards"
+          })
+        );
+    }
+    canvas.style.filter = "none";
+    document.body.classList.remove("photograph");
+    returnPose = time >= 42 && time < 46;
+    [az, tilt] = defaultAngle();
+    explore = manual = true;
+    controls.mode(true, !bookmark);
+    stage = -1;
+    seek(p);
+    handoff = { from, elapsed: 0, automatic };
+    last = performance.now();
+  }
+  function advanceHandoff(dt) {
+    const step = handoff;
+    step.elapsed = motion.matches ? 10 : step.elapsed + dt;
+    if (controls.inviting) controls.show(step.elapsed, step.automatic, motion.matches);
+    if (step.elapsed >= (step.automatic ? 3.6 : 2.2)) {
+      handoff = null;
+      if (step.automatic && controls.inviting && !motion.matches) demo = { elapsed: 0, start: az };
+    }
+    dirty = true;
+  }
+  function engage() {
+    if (!explore) take(false);
+    if (!explore) return;
+    demo = null;
+    if (handoff && handoff.automatic && handoff.elapsed < 2.84) {
+      handoff = { from: camera.clone(), elapsed: 0, automatic: false };
+      for (const fade2 of fades) fade2.playbackRate = 4;
+    }
+    controls.engage();
+    invalidate();
+  }
+  function leave() {
+    hold = handoff = demo = bookmark = null;
+    fades.splice(0).forEach((a) => a.cancel());
+    if (explore) {
+      controls.mode(false);
+      reveal.invalidate();
+    }
+    manual = explore = scrubbed = false;
+    stage = -1;
     zoom = zoomGoal = 1;
+    invalidate();
+  }
+  function resumeFilm() {
+    if (!bookmark) return;
+    if (!motion.matches) {
+      const still = document.createElement("canvas");
+      still.width = canvas.width;
+      still.height = canvas.height;
+      still.getContext("2d").drawImage(canvas, 0, 0);
+      still.className = "resume-frame";
+      $("launch").after(still);
+      still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: "ease-in-out" }).onfinish = () => still.remove();
+    }
+    ({ time, p, showOpening } = bookmark);
+    leave();
+    playing = true;
+    last = performance.now();
   }
   function reset() {
-    if (explore) return assembled();
+    leave();
     showOpening = true;
-    resume = null;
     $("reveal").getAnimations().forEach((anim) => anim.cancel());
     scrubbed = false;
     p = time = 0;
@@ -29911,7 +30033,15 @@ void main() {
     zoom = zoomGoal = 1;
     manual = false;
   }
-  $("reset").onclick = reset;
+  $("reset").onclick = () => {
+    if (!explore) return reset();
+    engage();
+    handoff = null;
+    returnPose = false;
+    [az, tilt] = defaultAngle(0, false);
+    zoom = zoomGoal = 1;
+    seek(0);
+  };
   $("advantage").onclick = () => {
     reset();
     time = study.end;
@@ -29921,25 +30051,15 @@ void main() {
     playing = true;
     last = performance.now();
   };
-  $("progress").oninput = (e) => seek(+e.target.value / 100);
+  $("progress").onpointerdown = engage;
+  $("progress").oninput = (e) => {
+    engage();
+    returnPose = false;
+    seek(+e.target.value / 100);
+  };
   $("play").onclick = () => {
-    if (explore) return;
-    if (time >= ending.end) reset();
+    if (explore || time >= ending.end) reset();
     if (time === 0) awakeUntil = 0;
-    if (!playing && (manual || zoomGoal !== 1 || zoom !== 1)) {
-      const target = sample(paths[Number(time >= 42)], p);
-      const from = [p, ...fit(visible, manual ? [az, tilt] : defaultAngle(), zoom)];
-      const delta = from[1] - target[1];
-      const turn = Math.atan2(Math.sin(delta), Math.cos(delta));
-      from[1] = target[1] + turn;
-      if (!motion.matches) resume = { from, elapsed: 0, duration: 0.65 + Math.abs(turn) * 0.53 };
-      manual = false;
-      zoom = zoomGoal = 1;
-    }
-    if (scrubbed && p > 0) {
-      const stop = Math.round(p * 5);
-      scrubbed = time >= cues[stop + 1];
-    } else scrubbed = false;
     playing = !playing;
     invalidate();
     last = performance.now();
@@ -29963,29 +30083,13 @@ void main() {
     $("full").setAttribute("aria-label", label);
   });
   function rotate(dx, dy) {
-    resume = null;
-    if (time < opening.wide || time >= ending.move) seek(0);
-    else if (time >= study.start && time < 42) seek(1);
-    else {
-      showOpening = false;
-      playing = false;
-    }
-    if (!manual) {
-      [az, tilt] = defaultAngle();
-      manual = true;
-    }
+    engage();
     az -= dx * 5e-3;
     tilt = MathUtils.clamp(tilt + dy * 5e-3, 0.05, 0.69);
     invalidate();
   }
   function magnify(f) {
-    resume = null;
-    if (time < opening.wide || time >= ending.move) seek(0);
-    else if (time >= study.start && time < 42) seek(1);
-    else {
-      showOpening = false;
-      playing = false;
-    }
+    engage();
     zoomGoal = MathUtils.clamp(zoomGoal * f, 0.75, explore ? 2.4 : 1.072);
     invalidate();
   }
@@ -29996,6 +30100,7 @@ void main() {
   var pointers = /* @__PURE__ */ new Map();
   canvas.onpointerdown = (e) => {
     if (e.button !== 0) return;
+    if (explore) engage();
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
   };
@@ -30016,7 +30121,7 @@ void main() {
     else if (e.key === "+" || e.key === "=") magnify(1.08);
     else if (e.key === "-") magnify(0.91);
     else if (e.key === " " && !explore) $("play").click();
-    else if (e.key === "Home") reset();
+    else if (e.key === "Home") $("reset").click();
     else return;
     e.preventDefault();
   };
@@ -30035,32 +30140,39 @@ void main() {
     pending = false;
     const dt = Math.max(0, Math.min(1 / 24, (now - last) / 1e3));
     last = now;
-    if (demoStart !== void 0) {
-      const t = Math.min(1, Math.max(0, (now - demoStart) / 2650));
-      az = -0.48 + 0.17 * Math.sin(Math.PI * t) ** 2;
-      seek(0.085 * Math.sin(Math.PI * t) ** 4);
-      if (t === 1) assembled();
+    if (document.hidden) return;
+    if (hold != null && (hold += dt) >= 0.8) take(true);
+    if (handoff) advanceHandoff(dt);
+    if (demo) {
+      const t = demo.elapsed += dt;
+      az = demo.start - MathUtils.degToRad(7) * cinematicEase(t / 1.55);
+      if (t > 1.95) {
+        const cycle = Math.min(1, (t - 1.95) / 2.9);
+        seek(cycle === 1 ? 0 : 0.12 * Math.sin(Math.PI * cycle) ** 2);
+        if (cycle === 1) demo = null;
+      }
+      dirty = true;
     }
-    if (playing && !document.hidden) {
-      if (resume) {
-        resume.elapsed += dt;
-        if (resume.elapsed >= resume.duration) resume = null;
-      } else time = sceneAt(secondsAt(time) + dt);
+    if (playing) {
+      time = sceneAt(secondsAt(time) + dt);
       p = cinematic(time);
       if (scrubbed && Math.round(p * 5) !== stage) scrubbed = false;
       dirty = true;
-      if (time >= ending.end) playing = false;
+      if (time >= ending.end) {
+        playing = false;
+        hold = 0;
+      }
     }
     if (zoom !== zoomGoal) {
       zoom = MathUtils.lerp(zoom, zoomGoal, 1 - Math.exp(-16 * dt));
       if (motion.matches || Math.abs(zoomGoal - zoom) < 1e-3) zoom = zoomGoal;
       dirty = true;
     }
-    if (loading.hidden) score.sync(secondsAt(time), playing && !resume && !document.hidden);
+    if (loading.hidden) score.sync(secondsAt(time), playing);
     if (dirty && loading.hidden) {
       draw();
     }
-    if (playing || demoStart !== void 0 || zoom !== zoomGoal) schedule2();
+    if (playing || hold != null || handoff || demo || zoom !== zoomGoal) schedule2();
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) score.sync(secondsAt(time), false);
@@ -30079,34 +30191,39 @@ void main() {
       renderer.dispose();
     }
   });
-  if (explore) {
-    exploration({ reset: assembled, cancel: stopDemo });
-    motion.addEventListener("change", () => {
-      if (demoStart !== void 0) assembled();
-    });
-  }
+  motion.addEventListener("change", () => {
+    if (motion.matches) demo = null;
+    invalidate();
+  });
   var boundsObserver = new ResizeObserver(() => {
     measure = true;
     invalidate();
   });
-  for (const element of [$("mark"), document.querySelector("footer"), $("hints")]) {
+  for (const element of [$("mark"), document.querySelector("footer")]) {
     if (element) boundsObserver.observe(element);
   }
   document.body.classList.toggle("capture", captureMode);
   resize();
-  Promise.all([document.fonts.ready, photo.decode(), $("mark").decode()]).then(() => {
+  Promise.all([document.fonts.ready, photo.decode(), $("mark").decode()]).then(async () => {
     measure = true;
-    if (explore) {
-      assembled();
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, 34.5, 36, opening.wide, opening.start, 0]) {
+      time = at;
+      p = cinematic(time);
       draw();
-      if (!motion.matches) demoStart = performance.now();
-    } else
-      for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, opening.wide, opening.start, 0]) {
-        time = at;
-        p = cinematic(time);
-        draw();
+      if (!captureMode && [18, 26.35, 36].includes(at)) await nextFrame();
+    }
+    if (!captureMode) {
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (fence) {
+        while (gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) await nextFrame();
+        gl.deleteSync(fence);
       }
-    playing = !explore && !captureMode && !motion.matches;
+      await nextFrame();
+      controls.button.disabled = false;
+    }
+    playing = !captureMode && !motion.matches;
     awakeUntil = 0;
     draw();
     last = performance.now();

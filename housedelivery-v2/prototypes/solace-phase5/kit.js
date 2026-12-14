@@ -235,13 +235,19 @@ export function kit(scene) {
     }
     return { visible, alpha };
   }
+  let shadowsChanged;
   function pose(progress, portrait, returning) {
+    shadowsChanged = false;
     const { visible, alpha } = layout(progress, portrait, returning);
     for (const { mesh, parts, mat, lane, transforms } of batches.values()) {
       const opacity = alpha[lane] ?? 1;
+      const cast = mesh.visible && mesh.castShadow;
       mesh.visible = opacity > 0.001;
       mesh.count = mesh.visible ? parts.length : 0;
-      if (!mesh.visible) continue;
+      if (!mesh.visible) {
+        if (cast) shadowsChanged = true;
+        continue;
+      }
       const surface = mesh.material;
       surface.opacity = materials[mat].opacity * opacity;
       const transparent = surface.opacity < 1;
@@ -263,6 +269,7 @@ export function kit(scene) {
         state.offset.copy(offset);
         moved = true;
       }
+      if (cast !== mesh.castShadow || (moved && mesh.castShadow)) shadowsChanged = true;
       if (!moved) continue;
       let n = 0;
       for (const part of parts) {
@@ -287,6 +294,9 @@ export function kit(scene) {
     shapes,
     materials,
     pose,
+    get shadowsChanged() {
+      return shadowsChanged;
+    },
     layout,
     dispose() {
       dispose();
