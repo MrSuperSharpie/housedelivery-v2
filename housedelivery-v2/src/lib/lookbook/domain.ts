@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import {
   getHomeConfiguratorJourneyCategories,
+  isHomeInclusionLevel,
   type HomeConfiguration,
   type HomeConfiguratorDefinition,
 } from "@/data/home-configurator";
+import { getConfirmedHomeFinishLevels } from "@/data/home-pricing";
+import { getDuplexTierDefinition } from "@/data/duplex-home-pricing";
+import { getHomeTierDefinition } from "@/data/home-pricing";
 import { createLookBookReference } from "@/data/home-look-book";
 import { getHomeConfiguratorRegistration } from "@/data/home-configurators";
 import {
@@ -19,6 +23,10 @@ import {
   type StoredLookBook,
   type StoredLookBookSelection,
 } from "@/lib/lookbook/types";
+
+import { parseConfigurationId } from "@/lib/lookbook/configuration-id";
+
+export { parseConfigurationId };
 
 export class LookBookValidationError extends Error {}
 
@@ -46,15 +54,6 @@ function isEmail(value: string) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-export function parseConfigurationId(value: unknown) {
-  const id = singleLine(value, 80);
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    id,
-  )
-    ? id.toLowerCase()
-    : undefined;
 }
 
 export function createConfigurationId() {
@@ -93,6 +92,7 @@ export function parseAttribution(value: unknown): LookBookAttribution {
   const utmCampaign = optionalSingleLine(value.utmCampaign, 300);
   const utmContent = optionalSingleLine(value.utmContent, 300);
   const utmTerm = optionalSingleLine(value.utmTerm, 300);
+  const utmId = optionalSingleLine(value.utmId, 300);
 
   return {
     anonymousSessionId,
@@ -103,6 +103,7 @@ export function parseAttribution(value: unknown): LookBookAttribution {
     ...(utmCampaign ? { utmCampaign } : {}),
     ...(utmContent ? { utmContent } : {}),
     ...(utmTerm ? { utmTerm } : {}),
+    ...(utmId ? { utmId } : {}),
   };
 }
 
@@ -163,7 +164,7 @@ export function parsePropertyFeasibility(
   };
 }
 
-function resolveConfiguration(
+export function resolveLookBookConfiguration(
   definition: HomeConfiguratorDefinition,
   value: unknown,
 ) {
@@ -180,11 +181,17 @@ function resolveConfiguration(
     throw new LookBookValidationError("The configuration is not valid for this home.");
   }
 
+  const inclusionTier = isHomeInclusionLevel(value.inclusionTier) ? value.inclusionTier : undefined;
+  const selectionDefinition = inclusionTier
+    ? definition.homeId === "salt-spring"
+      ? getDuplexTierDefinition(definition, { a: inclusionTier, b: inclusionTier }, inclusionTier)
+      : getHomeTierDefinition(definition, inclusionTier)
+    : definition;
   const inclusionSelections: HomeConfiguration["inclusionSelections"] = {};
   const flooringSelections: HomeConfiguration["flooringSelections"] = {};
   const selections: StoredLookBookSelection[] = [];
 
-  for (const category of getHomeConfiguratorJourneyCategories(definition)) {
+  for (const category of getHomeConfiguratorJourneyCategories(selectionDefinition)) {
     if (category.kind === "standard" || category.kind === "room-look") {
       const rawSelection = value.inclusionSelections[category.id];
       if (!isRecord(rawSelection) || rawSelection.status !== "confirmed") {
@@ -206,7 +213,7 @@ function resolveConfiguration(
         optionId: option.id,
         optionNumber: option.optionNumber,
         optionName: option.name,
-        tier: option.level,
+        tier: option.shared ? "shared" : option.level,
       });
       continue;
     }
@@ -246,10 +253,45 @@ function resolveConfiguration(
     flooringSelections,
     reviewStatus: "ready-for-review",
     lookBookPersonalization: null,
+    ...(value.finishLevel === "premium" || value.finishLevel === "signature"
+      ? { finishLevel: value.finishLevel }
+      : {}),
+    ...(inclusionTier ? { inclusionTier } : {}),
     ...(typeof value.culturalExteriorInterest === "boolean"
       ? { culturalExteriorInterest: value.culturalExteriorInterest }
       : {}),
   };
+
+  if (value.finishLevel !== undefined && value.finishLevel !== "premium" && value.finishLevel !== "signature") {
+    throw new LookBookValidationError("Select a valid finish collection.");
+  }
+  if (definition.homeId === "salt-spring") {
+    for (const residence of ["a", "b"] as const) {
+      const levels = new Set(
+        definition.categories.flatMap((category) => {
+          if (category.kind !== "room-look" || category.residence !== residence) return [];
+          const selection = inclusionSelections[category.id];
+          const option = category.options.find((item) => item.id === selection?.optionId);
+          return option && !option.shared ? [option.level] : [];
+        }),
+      );
+      if (levels.size > 1) {
+        throw new LookBookValidationError(
+          `Residence ${residence.toUpperCase()} must use one finish collection across its interior chapters.`,
+        );
+      }
+    }
+  } else {
+    const confirmedLevels = getConfirmedHomeFinishLevels(definition, configuration);
+    if (
+      confirmedLevels.length > 1 ||
+      (configuration.finishLevel && confirmedLevels[0] !== configuration.finishLevel)
+    ) {
+      throw new LookBookValidationError(
+        "Premium and Signature finishes must be saved as separate home designs.",
+      );
+    }
+  }
 
   return { configuration, selections };
 }
@@ -266,7 +308,7 @@ export function parseCompletedLookBook(
     throw new LookBookValidationError("This home does not have an active Look Book.");
   }
 
-  const resolved = resolveConfiguration(definition, configurationValue);
+  const resolved = resolveLookBookConfiguration(definition, configurationValue);
   return { registration, definition, ...resolved };
 }
 
@@ -309,7 +351,7 @@ export function classifyEmailLead(
     return { leadState: "known_engaged", followUpRequested: false };
   }
   return {
-    leadState: "qualified_inquiry",
+    leadState: existing?.leadState ?? "known_engaged",
     followUpRequested: true,
     followUpRequestedAt: existing?.followUpRequestedAt ?? requestedAt,
     followUpSource:
@@ -324,7 +366,7 @@ export function attachPropertyFeasibility(
 ): StoredLookBook {
   return {
     ...existing,
-    leadState: "qualified_inquiry",
+    leadState: existing.leadState,
     followUpRequested: true,
     followUpRequestedAt: existing.followUpRequestedAt ?? requestedAt,
     followUpSource: existing.followUpSource ?? "property_check",

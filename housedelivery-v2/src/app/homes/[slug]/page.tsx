@@ -6,7 +6,12 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { HeadlineReveal } from "@/components/headline-reveal";
-import { HomeConfigurator } from "@/components/home-configurator";
+import { TieredHomeConfigurator } from "@/components/home-configurator";
+import { HomeArchitecturalSpecifications } from "@/components/home-architectural-specifications";
+import { HomeProjectInquiry } from "@/components/home-project-inquiry";
+import { resolveCustomHomePresentation } from "@/lib/custom-home-presentation";
+import { buildModelInquiryHref } from "@/lib/model-inquiry";
+import { HomeDetailNavigation } from "@/components/home-detail-navigation";
 import { HomeDesignToolCallout } from "@/components/home-design-tool-callout";
 import {
   HomeDetailHero,
@@ -16,6 +21,7 @@ import { HomeEditorialGallery } from "@/components/home-editorial-gallery";
 import { HomeFloorPlanViewer } from "@/components/home-floor-plan-viewer";
 import { RevealText } from "@/components/reveal-text";
 import { SiteHeader } from "@/components/site-header";
+import { getPersonalizedLookBookOffer } from "@/data/personalized-lookbook";
 import { getHomeConfiguratorRegistration } from "@/data/home-configurators";
 import { models, type HomeModel } from "@/data/models";
 
@@ -30,11 +36,12 @@ const sourceFidelityHomeSlugs = new Set([
   "saturna",
 ]);
 
+// Reuse the August breakpoints with room for the approved cover crops and overscan.
 const fullWidthHomeImageSizes =
-  "(max-width: 639px) calc(100vw - 40px), (max-width: 1023px) calc(100vw - 64px), (max-width: 1599px) calc(100vw - 96px), 1504px";
+  "(max-width: 639px) calc(150vw - 60px), (max-width: 1023px) calc(150vw - 96px), (max-width: 1599px) calc(134vw - 128.64px), 2016px";
 
 const pairedHomeImageSizes =
-  "(max-width: 639px) calc(100vw - 40px), (max-width: 767px) calc(100vw - 64px), (max-width: 1023px) calc(50vw - 42px), (max-width: 1599px) calc(50vw - 58px), 742px";
+  "(max-width: 639px) calc(150vw - 60px), (max-width: 767px) calc(150vw - 96px), (max-width: 1023px) calc(80vw - 67.2px), (max-width: 1599px) calc(80vw - 92.8px), 1188px";
 
 const fittedFloorPlanImageSizes =
   "(max-width: 767px) 680px, (max-width: 1023px) calc(100vw - 112px), (max-width: 1599px) calc(100vw - 176px), 1424px";
@@ -106,8 +113,10 @@ export default async function HomeDetailPage({
     "custom-home",
     model.slug,
   );
+  const personalizedOffer = configuratorRegistration && getPersonalizedLookBookOffer(configuratorRegistration.key);
   const configuratorDefinition = configuratorRegistration?.definition;
   const useSourceFidelityImages = sourceFidelityHomeSlugs.has(model.slug);
+  const architecturalImageProps = { imageQuality: 90, unoptimized: false };
   const sourceFidelityImageProps = useSourceFidelityImages
     ? { imageQuality: 100, unoptimized: true }
     : {};
@@ -115,12 +124,14 @@ export default async function HomeDetailPage({
     configuratorRegistration?.migrationStatus === "canonical" &&
     configuratorDefinition !== undefined;
   const isPreviewModel = model.projectSelectionStatus === "preview-only";
+  const presentation = resolveCustomHomePresentation(model, { hasDesignTool: hasApprovedLookBook && !isPreviewModel });
+  const isEditorialPresentation = Boolean(presentation);
   const designToolDiscovery = {
     homeName:
       configuratorDefinition?.residenceLabel ??
       configuratorRegistration?.homeName ??
       model.name.replace(/^The\s+/, ""),
-    href: hasApprovedLookBook ? "#home-inclusions" : undefined,
+    href: hasApprovedLookBook && !isPreviewModel ? "#home-inclusions" : undefined,
     availability: isPreviewModel
       ? ("preview-only" as const)
       : hasApprovedLookBook
@@ -162,18 +173,26 @@ export default async function HomeDetailPage({
   return (
     <>
       <SiteHeader />
-      <main className="bg-[#0b0c10] text-white">
+      <main className="bg-[#0b0c10] text-white" data-home-detail-presentation={isEditorialPresentation ? "editorial" : undefined}>
         <Suspense
           fallback={
             <HomeDetailHero
               model={model}
               modelNumber={modelIndex + 1}
               modelCount={models.length}
+              appearance={isEditorialPresentation ? "editorial" : undefined}
+              valueLine={presentation?.hero.valueLine}
+              primaryAction={presentation?.hero.primaryAction}
+              editorialImageFit={presentation?.hero.fit}
+              editorialImagePosition={presentation?.hero.objectPosition}
+              plannerHomeName={configuratorDefinition?.homeName}
+              plannerModelId={`custom:${model.slug}`}
+              hasDesignTool={hasApprovedLookBook && !isPreviewModel}
               titleSuffix={
-                getResidenceName(model) === model.name ? null : "House"
+                isEditorialPresentation || getResidenceName(model) === model.name ? null : "House"
               }
               imageAlt={`${getResidenceName(model)} exterior`}
-              {...sourceFidelityImageProps}
+              {...architecturalImageProps}
             />
           }
         >
@@ -181,17 +200,27 @@ export default async function HomeDetailPage({
             model={model}
             modelNumber={modelIndex + 1}
             modelCount={models.length}
-            titleSuffix={
-              getResidenceName(model) === model.name ? null : "House"
+            appearance={isEditorialPresentation ? "editorial" : undefined}
+            valueLine={presentation?.hero.valueLine}
+              primaryAction={presentation?.hero.primaryAction}
+              editorialImageFit={presentation?.hero.fit}
+              editorialImagePosition={presentation?.hero.objectPosition}
+              plannerHomeName={configuratorDefinition?.homeName}
+              plannerModelId={`custom:${model.slug}`}
+              hasDesignTool={hasApprovedLookBook && !isPreviewModel}
+              titleSuffix={
+              isEditorialPresentation || getResidenceName(model) === model.name ? null : "House"
             }
             imageAlt={`${getResidenceName(model)} exterior`}
-            {...sourceFidelityImageProps}
+            {...architecturalImageProps}
           />
         </Suspense>
 
+        {isEditorialPresentation ? <HomeDetailNavigation homeName={model.name} modelSlug={model.slug} sections={presentation?.sections} hasVideo={Boolean(model.video)} /> : null}
+
         <section
           id="overview"
-          className="scroll-mt-20 px-5 py-28 sm:px-8 lg:px-12 lg:py-40"
+          className={isEditorialPresentation ? "home-pilot-overview scroll-mt-20 px-5 py-20 sm:px-8 lg:px-12 lg:py-28" : "scroll-mt-20 px-5 py-28 sm:px-8 lg:px-12 lg:py-40"}
         >
           <div className="mx-auto max-w-[1504px]">
             <div className="grid gap-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-24">
@@ -209,6 +238,7 @@ export default async function HomeDetailPage({
                   data-content-block="model-description"
                   className="max-w-prose"
                 >
+                  {presentation ? <p data-model-original-summary className="mb-5 text-lg leading-relaxed text-neutral-400">{model.summary}</p> : null}
                   <p className="text-lg leading-relaxed text-neutral-400">
                     {model.description}
                   </p>
@@ -216,6 +246,7 @@ export default async function HomeDetailPage({
               </div>
             </div>
 
+            {isEditorialPresentation ? <HomeArchitecturalSpecifications areaScope={presentation?.areaScope} model={model} specifications={specifications} /> : (<>
             <div className="mt-24 grid border-l border-t border-white/14 sm:grid-cols-2 lg:grid-cols-3">
               {specifications.map((specification, index) => (
                 <dl
@@ -251,42 +282,71 @@ export default async function HomeDetailPage({
               </p>
               <p>Site engineering required</p>
             </div>
+            </>)}
 
-            <HomeDesignToolCallout
+            {!isEditorialPresentation ? <HomeDesignToolCallout
               homeName={designToolDiscovery.homeName}
               href={designToolDiscovery.href}
               variant="primary"
               availability={designToolDiscovery.availability}
-            />
+              pricingSquareFeet={model.squareFeet}
+              reviewHref={buildModelInquiryHref(model.slug, models)}
+            /> : null}
           </div>
         </section>
 
         <HomeEditorialGallery
+          story={presentation?.story}
+          modelSlug={model.slug}
+          fullGalleryId={presentation?.fullGalleryId}
+          appearance={isEditorialPresentation ? "editorial" : undefined}
           modelName={model.name}
-          images={model.images}
+          images={presentation?.gallery ?? model.images}
           floorPlanImage={model.floorPlanImage}
           narrative={model.narrative}
           designToolDiscovery={designToolDiscovery}
-          {...sourceFidelityImageProps}
-          imageSizes={
-            useSourceFidelityImages
-              ? {
-                  full: fullWidthHomeImageSizes,
-                  pair: pairedHomeImageSizes,
-                }
-              : undefined
-          }
-          imageLoading={useSourceFidelityImages ? "lazy" : undefined}
+          {...architecturalImageProps}
+          imageSizes={{
+            full: fullWidthHomeImageSizes,
+            pair: pairedHomeImageSizes,
+          }}
+          imageLoading="lazy"
         />
 
-        {configuratorDefinition ? (
-          <HomeConfigurator
-            definition={configuratorDefinition}
-            directSourceImages={useSourceFidelityImages}
-          />
+
+        {isEditorialPresentation ? (
+          <section id="finishes-pricing" className="home-pilot-finishes scroll-mt-40 px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+            <div className="mx-auto max-w-[1504px]">
+              <HomeDesignToolCallout
+                homeName={designToolDiscovery.homeName}
+                href={designToolDiscovery.href}
+                variant="primary"
+                availability={designToolDiscovery.availability}
+                pricingSquareFeet={model.squareFeet}
+                appearance="editorial"
+                editorialImage={presentation?.designImage}
+                requiredChapterCount={configuratorRegistration?.activeChapterIds.length}
+                areaScope={presentation?.areaScope}
+                plannerModelId={`custom:${model.slug}`}
+                reviewHref={buildModelInquiryHref(model.slug, models)}
+                personalizedLookBookHref={personalizedOffer ? "?lookbook=personalized#home-inclusions" : undefined}
+              />
+            </div>
+          </section>
+        ) : null}
+
+        {hasApprovedLookBook && !isPreviewModel && configuratorDefinition ? (
+          <Suspense fallback={<section id="home-inclusions" className="px-5 py-24 text-white/55">Loading Look Book options…</section>}>
+            <TieredHomeConfigurator
+              definition={configuratorDefinition}
+              personalizedOffer={personalizedOffer}
+              directSourceImages={useSourceFidelityImages}
+            />
+          </Suspense>
         ) : null}
 
         <HomeFloorPlanViewer
+          appearance={isEditorialPresentation ? "editorial" : undefined}
           model={model}
           {...sourceFidelityImageProps}
           fittedImageSizes={
@@ -301,7 +361,7 @@ export default async function HomeDetailPage({
               <div className="mb-12 grid gap-8 border-t border-white/15 pt-7 sm:grid-cols-2">
                 <div>
                   <p className="eyebrow">Film / Walk through the residence</p>
-                  <HeadlineReveal variant="sweep" className="mt-6">
+                  <HeadlineReveal disabled={isEditorialPresentation} variant="sweep" className="mt-6">
                     <h2 className="text-4xl font-medium tracking-[-0.055em] sm:text-6xl">
                       Experience the scale.
                     </h2>
@@ -319,16 +379,19 @@ export default async function HomeDetailPage({
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
+                  loading={isEditorialPresentation ? "lazy" : undefined}
                 />
               </div>
             </div>
           </section>
         ) : null}
 
+        {presentation ? <HomeProjectInquiry modelSlug={model.slug} modelName={model.name} inquiryHref={buildModelInquiryHref(model.slug, models)} image={presentation.inquiryImage} /> : (<>
         <section
           id="reserve"
-          className="scroll-mt-20 border-y border-white/12 px-5 py-24 sm:px-8 lg:px-12 lg:py-36"
+          className={isEditorialPresentation ? "home-pilot-inquiry relative isolate scroll-mt-40 overflow-hidden border-y border-white/12 px-5 py-24 sm:px-8 lg:px-12 lg:py-32" : "scroll-mt-20 border-y border-white/12 px-5 py-24 sm:px-8 lg:px-12 lg:py-36"}
         >
+          {isEditorialPresentation ? <><Image src={model.images[model.images.length - 2]} alt="" fill quality={95} unoptimized sizes="100vw" className="-z-20 object-cover object-center" /><div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b0c10]/95 via-[#0b0c10]/85 to-[#0b0c10]/40" /></> : null}
           <div className="mx-auto max-w-[1504px]">
             <p className="eyebrow">Ready to move forward?</p>
             <div className="mt-8 grid gap-12 lg:grid-cols-[1fr_auto] lg:items-end">
@@ -341,13 +404,13 @@ export default async function HomeDetailPage({
               </HeadlineReveal>
               <div className="max-w-sm border-l border-white/18 pl-6">
                 <p className="text-sm leading-6 text-white/48">
-                  Tell us who you are planning for and how many homes you need. We’ll guide you through the next steps.
+                  Tell us about your property and interest in {model.name}. We’ll review your details and discuss the next step.
                 </p>
                 <Link
-                  href="/plan-a-housing-project"
+                  href={buildModelInquiryHref(model.slug, models)}
                   className="group mt-7 flex items-center justify-between bg-white px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.17em] text-black"
                 >
-                  Plan a Housing Project
+                  Request a Project Review
                   <ArrowRight
                     size={14}
                     className="transition-transform group-hover:translate-x-1"
@@ -357,6 +420,8 @@ export default async function HomeDetailPage({
             </div>
           </div>
         </section>
+
+        </>)}
 
         <section className="px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
           <Link
@@ -385,7 +450,7 @@ export default async function HomeDetailPage({
               <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/5 to-transparent" />
               <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-8 p-6 sm:p-10">
                 <h2 className="text-[clamp(2.7rem,6vw,6.5rem)] font-medium leading-none tracking-[-0.065em]">
-                  <RevealText text={nextModel.name} />
+                  {isEditorialPresentation ? nextModel.name : <RevealText text={nextModel.name} />}
                 </h2>
                 <ArrowRight
                   size={24}

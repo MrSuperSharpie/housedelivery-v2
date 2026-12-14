@@ -1,6 +1,8 @@
 "use client";
 
 import { HomeLookBook } from "@/components/home-look-book";
+import type { PersonalizedLookBookBrief } from "@/data/personalized-lookbook";
+import { getSavedLookBookDefinition } from "@/data/saved-lookbook-definition";
 import type {
   HomeConfiguration,
   HomeConfiguratorDefinition,
@@ -10,14 +12,22 @@ export function SavedLookBook({
   definition,
   configuration,
   configurationId,
+  printMode = false,
+  localPlannerView = false,
+  firstNationsReturnHref,
+  personalizedBrief,
 }: {
   definition: HomeConfiguratorDefinition;
   configuration: HomeConfiguration;
-  configurationId: string;
+  configurationId?: string;
+  printMode?: boolean;
+  localPlannerView?: boolean;
+  firstNationsReturnHref?: string;
+  personalizedBrief?: PersonalizedLookBookBrief;
 }) {
   return (
     <HomeLookBook
-      definition={definition}
+      definition={getSavedLookBookDefinition(definition, configuration)}
       configuration={configuration}
       onCreateLookBook={() => undefined}
       onEditCategory={() => undefined}
@@ -26,8 +36,11 @@ export function SavedLookBook({
       readOnly
       savedConfigurationId={configurationId}
       savedHasContact
-      savedView
+      savedView={localPlannerView || Boolean(configurationId)}
+      firstNationsReturnHref={firstNationsReturnHref}
+      personalizedBrief={personalizedBrief}
       directSourceImages
+      printMode={printMode}
     />
   );
 }

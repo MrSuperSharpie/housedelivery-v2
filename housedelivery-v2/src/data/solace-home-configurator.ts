@@ -7,6 +7,7 @@ import type {
   HomeStandardInclusionCategory,
 } from "@/data/home-configurator";
 import type { LookBookOptionEditorial } from "@/data/home-look-book";
+import { getAdditionalSolaceLookBookOptions } from "@/data/solace-lookbook-additions";
 import { models } from "@/data/models";
 
 const assetRoot = "/images/homes/solace/configurator";
@@ -787,6 +788,7 @@ type SolaceVisualGuideChapter = {
   materialRole: string;
   technicalNote?: string;
   optionNames?: readonly [string, string, string, string];
+  assetNameOverrides?: readonly (string | undefined)[];
 };
 
 const solaceVisualGuidePackages = [
@@ -836,28 +838,44 @@ function createSolaceVisualGuideChapter(
     description: source.description,
     represents: source.represents,
     technicalNote: source.technicalNote,
-    options: solaceVisualGuidePackages.map((designPackage, index) => {
-      const name = source.optionNames?.[index] ?? designPackage.name;
+    options: [
+      ...solaceVisualGuidePackages.map((designPackage, index) => {
+        const name = source.optionNames?.[index] ?? designPackage.name;
+        const tierName = designPackage.level === "premium" ? "Premium" : "Signature";
+        const assetName = source.assetNameOverrides?.[index] ??
+          `${tierName}-${designPackage.optionNumber}_${designPackage.filenameLabel}`;
 
-      return {
-        id: `${source.id}-${designPackage.level}-${designPackage.optionNumber}`,
-        level: designPackage.level,
-        optionNumber: designPackage.optionNumber,
-        name,
-        editorial: {
-          descriptors: designPackage.descriptors,
-          storyFragments: designPackage.storyFragments,
-          materialRole: source.materialRole,
-        },
-        image: {
-          src: `${visualGuideAssetRoot}/${source.assetPrefix}_${designPackage.level === "premium" ? "Premium" : "Signature"}-${designPackage.optionNumber}_${designPackage.filenameLabel}.png`,
-          alt: `${designPackage.level === "premium" ? "Premium" : "Signature"} ${designPackage.optionNumber} — ${name}, ${source.title.toLowerCase()} design board for Solace House.`,
-          fit: "contain" as const,
-          role: "design-board" as const,
-          quality: 100 as const,
-        },
-      };
-    }),
+        return {
+          id: `${source.id}-${designPackage.level}-${designPackage.optionNumber}`,
+          level: designPackage.level,
+          optionNumber: designPackage.optionNumber,
+          name,
+          editorial: {
+            descriptors: designPackage.descriptors,
+            storyFragments: designPackage.storyFragments,
+            materialRole: source.materialRole,
+          },
+          image: {
+            src: `${visualGuideAssetRoot}/${source.assetPrefix}_${assetName}${
+              source.id === "interior-doors-details" &&
+              designPackage.level === "premium" &&
+              designPackage.optionNumber === "1"
+                ? "_52819103516b"
+                : ""
+            }.png`,
+            alt: `${designPackage.level === "premium" ? "Premium" : "Signature"} ${designPackage.optionNumber} — ${name}, ${source.title.toLowerCase()} design board for Solace House.`,
+            fit: "contain" as const,
+            role: "design-board" as const,
+            quality: 100 as const,
+          },
+        };
+      }),
+      ...getAdditionalSolaceLookBookOptions(
+        source.id,
+        source.title,
+        source.materialRole,
+      ),
+    ],
   };
 }
 
@@ -886,6 +904,8 @@ const solaceVisualGuideChapters = [
     title: "Primary Ensuite Look & Feel",
     shortTitle: "Primary Ensuite",
     assetPrefix: "Solace_02_Primary-Ensuite",
+    // These published files carry each other's boards.
+    assetNameOverrides: [undefined, "Signature-2_Sculpted-White", undefined, "Premium-2_Soft-White"],
     description:
       "Choose one coordinated primary ensuite package, including surfaces, vanity, fixtures and lighting.",
     represents: [

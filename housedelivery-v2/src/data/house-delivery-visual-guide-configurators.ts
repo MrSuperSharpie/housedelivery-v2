@@ -1,3 +1,4 @@
+import { expandHomeLookBookOptions } from "@/data/home-lookbook-expansion";
 import type {
   HomeConfiguratorDefinition,
   HomeInclusionLevel,
@@ -24,6 +25,12 @@ type HomeSource = {
   assetHomeName: string;
   assetRoot: string;
   packages: readonly PackageSource[];
+};
+
+const photorealLookBookCovers: Record<string, string> = {
+  canmore: "/images/homes/canmore/canmore-photoreal-cover.png",
+  mayne: "/images/homes/mayne/mayne-photoreal-cover.png",
+  aurora: "/images/homes/aurora/aurora-photoreal-cover.png",
 };
 
 type ChapterSource = {
@@ -221,9 +228,9 @@ function createChapter(
     description: chapter.description(source.homeName),
     represents: chapter.represents,
     technicalNote: chapter.technicalNote?.(source.homeName),
-    options: source.packages.map((designPackage) =>
+    options: expandHomeLookBookOptions(source.modelSlug, chapter.id, chapter.title, chapter.materialRole, source.packages.map((designPackage) =>
       createOption(source, chapter, designPackage),
-    ),
+    )),
   };
 }
 
@@ -367,7 +374,7 @@ function createHomeConfigurator(source: HomeSource): HomeConfiguratorDefinition 
         areaLabel: `${model.squareFeet.toLocaleString()} sq. ft.`,
         description: model.description,
         heroImage: {
-          src: model.heroImage,
+          src: photorealLookBookCovers[model.slug] ?? model.heroImage,
           alt: `${source.residenceLabel} exterior architecture.`,
         },
         introductionImage: {

@@ -1,17 +1,19 @@
 import { createHash, randomUUID } from "node:crypto";
 
 import { models } from "@/data/models";
-import { getLookBookPublicOrigin } from "@/lib/lookbook/email";
+import { sendInquiryEmail } from "@/lib/inquiry-email";
 import {
   getLookBookRepository,
   LookBookStorageUnavailableError,
 } from "@/lib/lookbook/repository";
 import {
   formatPlannerHandoffEmail,
+  getPlannerDesignLinks,
   parsePlannerProjectHandoff,
   PlannerHandoffValidationError,
   type PlannerProjectHandoff,
 } from "@/lib/planner-handoff";
+import { getPlannerPreviewEmailCapture } from "@/lib/planner-preview-email";
 import type { StoredPlannerProject } from "@/lib/planner-project-record";
 import {
   createPlannerProject,
@@ -20,11 +22,22 @@ import {
 } from "@/lib/planner-project-repository";
 import {
   derivePlannerReviewToken,
+  derivePlannerLookBookAccess,
+  getPlannerDocumentOrigin,
+  getPlannerReviewSecret,
   hashPlannerReviewToken,
+  isPrivatePlannerSubmissionId,
   PlannerReviewAccessConfigurationError,
 } from "@/lib/planner-review-access";
+import {
+  appendPropertyReviewToLeadEmail,
+  buildPropertyCustomerEmail,
+  buildPropertyEmailMessages,
+} from "@/lib/property-review/email";
+import { reviewPropertyAddress } from "@/lib/property-review/workflow";
 
 const inquiryRecipient = "hello@housedelivery.ca";
+const lanewayPropertyReviewCopyRecipient = "bfong@housedelivery.ca";
 const inquiryRoute = "/api/inquiries";
 const maximumRequestBytes = 200_000;
 const plannerHandoffEmailVersion = 2;
@@ -36,11 +49,14 @@ type InquiryPayload = {
   lastName?: unknown;
   email?: unknown;
   phone?: unknown;
+  source?: unknown;
   model?: unknown;
   location?: unknown;
   timeline?: unknown;
   notes?: unknown;
   company?: unknown;
+  considering?: unknown;
+  ownership?: unknown;
   plannerProject?: unknown;
   plannerReference?: unknown;
   plannerContext?: unknown;
@@ -93,6 +109,15 @@ function jsonResponse(body: object, status = 200) {
       "Cache-Control": "no-store",
     },
   });
+}
+
+function inquiryDeliveryFailure(status: 502 | 503, project?: StoredPlannerProject) {
+  return jsonResponse(
+    project
+      ? { error: "The project was saved, but its review notification could not be confirmed.", code: "planner_notification_pending" }
+      : { error: status === 503 ? "Inquiry delivery is temporarily unavailable." : "Inquiry delivery failed." },
+    status,
+  );
 }
 
 function logInquiryFailure(
@@ -196,10 +221,13 @@ export async function POST(request: Request) {
   const lastName = singleLine(payload.lastName, 80);
   const email = singleLine(payload.email, 254).toLowerCase();
   const phone = singleLine(payload.phone, 50);
+  const source = singleLine(payload.source, 100);
   const modelSlug = singleLine(payload.model, 100);
   const location = singleLine(payload.location, 160);
   const timeline = singleLine(payload.timeline, 80);
   const notes = multiline(payload.notes, 4_000);
+  const considering = singleLine(payload.considering, 120);
+  const ownership = singleLine(payload.ownership, 120);
   const plannerProject = singleLine(payload.plannerProject, 160);
   const plannerReference = singleLine(payload.plannerReference, 100);
   const plannerContext = multiline(payload.plannerContext, 30_000);
@@ -233,7 +261,8 @@ export async function POST(request: Request) {
 
   let plannerHandoff: PlannerProjectHandoff | undefined;
   let storedPlannerProject: StoredPlannerProject | undefined;
-  let plannerReviewToken = "";
+  let submittedDesigns: readonly (StoredPlannerProject["designPackages"][number] & { accessToken?: string })[] = [];
+  let capturePlannerPreviewEmail: ReturnType<typeof getPlannerPreviewEmailCapture>;
   let plannerReviewLinks:
     | {
         projectReviewUrl: string;
@@ -243,7 +272,8 @@ export async function POST(request: Request) {
     | undefined;
   if (payload.plannerRecord !== undefined) {
     try {
-      const publicOrigin = getLookBookPublicOrigin(request.url);
+      capturePlannerPreviewEmail = getPlannerPreviewEmailCapture();
+      const publicOrigin = getPlannerDocumentOrigin(request);
       plannerHandoff = parsePlannerProjectHandoff({
         plannerRecord: payload.plannerRecord,
         contact: {
@@ -251,7 +281,7 @@ export async function POST(request: Request) {
           email,
           ...(phone ? { phone } : {}),
         },
-        origin: publicOrigin,
+        origin: "",
       });
       const submittedAt =
         plannerHandoff.state.submittedAt ?? new Date().toISOString();
@@ -266,9 +296,8 @@ export async function POST(request: Request) {
           submittedAt,
         },
       };
-      const reviewSecret =
-        process.env.PLANNER_REVIEW_TOKEN_SECRET?.trim() ?? "";
-      plannerReviewToken = derivePlannerReviewToken(
+      const reviewSecret = getPlannerReviewSecret();
+      const plannerReviewToken = derivePlannerReviewToken(
         plannerHandoff.submissionId,
         reviewSecret,
       );
@@ -283,11 +312,40 @@ export async function POST(request: Request) {
       const existingProject = await findPlannerProjectById(
         plannerHandoff.state.projectId,
       );
+      const privateSubmissionId = isPrivatePlannerSubmissionId(plannerHandoff.submissionId);
+      const repository = getLookBookRepository();
+
       if (existingProject) {
-        if (existingProject.submissionId !== plannerHandoff.submissionId) {
+        if (
+          existingProject.submissionId !== plannerHandoff.submissionId ||
+          existingProject.opportunityReportReference !== plannerHandoff.state.opportunityReportReference
+        ) {
           throw new PlannerHandoffValidationError(
             "This Project ID already has a submitted Opportunity Report. Start a new project record for a materially revised submission.",
           );
+        }
+        const requestedDesigns = new Map(plannerHandoff.packages.map((design) => [design.variationId, design]));
+        if (
+          existingProject.designPackages.length !== requestedDesigns.size ||
+          existingProject.designPackages.some((saved) => {
+            const requested = requestedDesigns.get(saved.variationId);
+            return saved.configurationId !== requested?.configurationId ||
+              saved.revision !== requested.revision;
+          })
+        ) {
+          throw new PlannerHandoffValidationError(
+            "The saved review has different Design Groups. Start a new project record to submit a revised design.",
+          );
+        }
+        for (const design of existingProject.designPackages) {
+          const record = await repository.findById(design.configurationId);
+          if (
+            !record || record.homeSlug !== design.homeSlug ||
+            record.configuration.lookBookPersonalization?.project?.id !== existingProject.id ||
+            record.configuration.lookBookPersonalization.project.designGroupId !== design.variationId
+          ) {
+            throw new Error("A submitted Look Book could not be verified in storage.");
+          }
         }
         if (
           existingProject.reviewTokenHash &&
@@ -305,17 +363,23 @@ export async function POST(request: Request) {
               updatedAt: new Date().toISOString(),
             });
       } else {
-        const repository = getLookBookRepository();
+        if (!privateSubmissionId) {
+          throw new PlannerHandoffValidationError(
+            "Reload the Planner to refresh secure project submission and try again.",
+          );
+        }
         for (const designPackage of plannerHandoff.packages) {
           const existingLookBook = await repository.findById(
             designPackage.configurationId,
           );
-          if (
-            existingLookBook &&
-            existingLookBook.homeSlug !== designPackage.homeSlug
-          ) {
+          const previousProject = existingLookBook?.configuration.lookBookPersonalization?.project;
+          if (existingLookBook && (
+            existingLookBook.homeSlug !== designPackage.homeSlug ||
+            previousProject?.id !== plannerHandoff.state.projectId ||
+            previousProject.designGroupId !== designPackage.variationId
+          )) {
             throw new PlannerHandoffValidationError(
-              "A Design Group Look Book belongs to a different home.",
+              "A Design Group Look Book already belongs to another saved design.",
             );
           }
           await repository.save({
@@ -327,7 +391,7 @@ export async function POST(request: Request) {
               existingLookBook?.createdAt ?? designPackage.record.createdAt,
             completedAt:
               existingLookBook?.completedAt ?? designPackage.record.completedAt,
-          });
+          }, existingLookBook?.updatedAt ?? null);
         }
         storedPlannerProject = await createPlannerProject({
           id: plannerHandoff.state.projectId,
@@ -352,26 +416,45 @@ export async function POST(request: Request) {
           submittedAt,
         });
       }
+
+      submittedDesigns = storedPlannerProject.designPackages.map((design) => {
+        const accessToken = design.documentAccess === "signed-v1"
+          ? derivePlannerLookBookAccess(design.configurationId, reviewSecret)
+          : undefined;
+        return {
+          ...design,
+          ...getPlannerDesignLinks(design, { origin: publicOrigin, accessToken }),
+          accessToken,
+        };
+      });
     } catch (error) {
       const isValidation = error instanceof PlannerHandoffValidationError;
+      const configurationUnavailable = error instanceof PlannerReviewAccessConfigurationError;
+      const reason = isValidation
+        ? "invalid_planner_handoff"
+        : configurationUnavailable
+          ? "planner_review_access_not_configured"
+          : error instanceof LookBookStorageUnavailableError
+            ? "lookbook_storage_not_configured"
+            : "lookbook_storage_failed";
       logInquiryFailure("planner_handoff_failed", {
         requestId,
         status: isValidation ? 400 : 503,
         durationMs: Date.now() - startedAt,
-        reason: isValidation
-          ? "invalid_planner_handoff"
-          : error instanceof PlannerReviewAccessConfigurationError
-            ? "planner_review_access_not_configured"
-          : error instanceof LookBookStorageUnavailableError
-            ? "lookbook_storage_not_configured"
-            : "lookbook_storage_failed",
+        reason,
         errorType: error instanceof Error ? error.name : "UnknownError",
       });
+      const previewUnavailable = configurationUnavailable && process.env.VERCEL_ENV === "preview";
       return jsonResponse(
         {
+          code: previewUnavailable ? "planner_preview_unavailable" : reason,
           error: isValidation
             ? error.message
-            : "Project design-package storage is temporarily unavailable.",
+            : previewUnavailable
+              ? "Project submission is unavailable on this Preview."
+              : configurationUnavailable
+                ? "Project review access is temporarily unavailable."
+                : "Project design-package storage is temporarily unavailable.",
         },
         isValidation ? 400 : 503,
       );
@@ -389,25 +472,27 @@ export async function POST(request: Request) {
     process.env.INQUIRY_FROM_EMAIL?.trim() ||
     "House Delivery Website <inquiries@housedelivery.ca>";
 
-  if (shouldDeliverEmail && !resendApiKey) {
+  if (shouldDeliverEmail && !capturePlannerPreviewEmail && !resendApiKey) {
     logInquiryFailure("inquiry_configuration_failed", {
       requestId,
       status: 503,
       durationMs: Date.now() - startedAt,
       reason: "missing_resend_api_key",
     });
-    return jsonResponse(
-      { error: "Inquiry delivery is temporarily unavailable." },
-      503,
-    );
+    return inquiryDeliveryFailure(503, storedPlannerProject);
   }
 
   const isPlannerProjectReview = Boolean(plannerContext || plannerHandoff);
-  const message = plannerHandoff && storedPlannerProject && plannerReviewLinks
+  const isLanewayPropertyReview =
+    source === "laneway_carriage_property_review";
+  const propertyReview = isLanewayPropertyReview
+    ? await reviewPropertyAddress(location)
+    : undefined;
+  const baseMessage = plannerHandoff && storedPlannerProject && plannerReviewLinks
     ? formatPlannerHandoffEmail({
         state: storedPlannerProject.projectState,
         submissionId: storedPlannerProject.submissionId,
-        packages: storedPlannerProject.designPackages,
+        packages: submittedDesigns,
       }, {
         firstName,
         lastName,
@@ -444,26 +529,68 @@ export async function POST(request: Request) {
         "Project details:",
         notes || "Not provided",
       ].join("\n");
+  const message = propertyReview
+    ? appendPropertyReviewToLeadEmail(
+        baseMessage,
+        propertyReview,
+        {
+          firstName,
+          lastName,
+          email,
+          phone,
+          considering,
+          ownership,
+          desiredStart: timeline,
+        },
+      )
+    : baseMessage;
+  const propertyCustomerEmail = propertyReview
+    ? buildPropertyCustomerEmail({
+        firstName,
+        review: propertyReview,
+        origin: new URL(request.url).origin,
+      })
+    : undefined;
+  const internalSubject = isPlannerProjectReview
+    ? `Planner project review — ${plannerProject || `${firstName} ${lastName}`}${plannerReference ? ` — ${plannerReference}` : ""}`
+    : isLanewayPropertyReview
+      ? `Laneway / carriage property review — ${firstName} ${lastName}`
+      : `Project inquiry — ${firstName} ${lastName}`;
+  const propertyEmailMessages = propertyCustomerEmail
+    ? buildPropertyEmailMessages({
+        from: fromEmail,
+        customerEmail: email,
+        internalRecipient: inquiryRecipient,
+        internalCopyRecipient: lanewayPropertyReviewCopyRecipient,
+        internalSubject,
+        internalText: message,
+        customer: propertyCustomerEmail,
+      })
+    : undefined;
 
-  const idempotencyKey = plannerHandoff
-    ? `planner-handoff-v${plannerHandoffEmailVersion}-${plannerHandoff.submissionId}`
-    : `project-inquiry-${createHash("sha256")
+  const inquiryHash = createHash("sha256")
     .update(
       JSON.stringify({
         firstName,
         lastName,
         email,
         phone,
+        source,
         modelSlug,
         location,
         timeline,
         notes,
+        considering,
+        ownership,
         plannerProject,
         plannerReference,
         plannerContext,
       }),
     )
-    .digest("hex")}`;
+    .digest("hex");
+  const idempotencyKey = plannerHandoff
+    ? `planner-handoff-v${plannerHandoffEmailVersion}-${plannerHandoff.submissionId}`
+    : `${isLanewayPropertyReview ? "property-review-v2" : "project-inquiry"}-${inquiryHash}`;
 
   if (!shouldDeliverEmail) {
     console.info(
@@ -478,24 +605,19 @@ export async function POST(request: Request) {
     );
   } else {
     try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey!}`,
-          "Content-Type": "application/json",
-          "Idempotency-Key": idempotencyKey,
-        },
-        body: JSON.stringify({
+      const delivery = {
+        idempotencyKey,
+        message: propertyEmailMessages?.internal ?? {
           from: fromEmail,
           to: [inquiryRecipient],
           reply_to: email,
-          subject: isPlannerProjectReview
-            ? `Planner project review — ${plannerProject || `${firstName} ${lastName}`}${plannerReference ? ` — ${plannerReference}` : ""}`
-            : `Project inquiry — ${firstName} ${lastName}`,
+          subject: internalSubject,
           text: message,
-        }),
-        signal: AbortSignal.timeout(10_000),
-      });
+        },
+      };
+      const response = capturePlannerPreviewEmail
+        ? await capturePlannerPreviewEmail(delivery)
+        : await sendInquiryEmail({ apiKey: resendApiKey!, ...delivery });
 
       const providerResponse: unknown = await response.json().catch(() => null);
 
@@ -507,7 +629,7 @@ export async function POST(request: Request) {
           providerStatus: response.status,
           providerError: providerErrorName(providerResponse),
         });
-        return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+        return inquiryDeliveryFailure(502, storedPlannerProject);
       }
 
       if (!providerMessageId(providerResponse)) {
@@ -518,7 +640,7 @@ export async function POST(request: Request) {
           reason: "missing_provider_message_id",
           providerStatus: response.status,
         });
-        return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+        return inquiryDeliveryFailure(502, storedPlannerProject);
       }
 
       if (storedPlannerProject) {
@@ -549,21 +671,73 @@ export async function POST(request: Request) {
         durationMs: Date.now() - startedAt,
         errorType: error instanceof Error ? error.name : "UnknownError",
       });
-      return jsonResponse({ error: "Inquiry delivery failed." }, 502);
+      return inquiryDeliveryFailure(502, storedPlannerProject);
+    }
+  }
+
+  if (shouldDeliverEmail && propertyEmailMessages) {
+    try {
+      const customerResponse = await sendInquiryEmail({
+        apiKey: resendApiKey!,
+        idempotencyKey: `${idempotencyKey}-customer`,
+        message: propertyEmailMessages.customer,
+      });
+      const customerProviderResponse: unknown = await customerResponse
+        .json()
+        .catch(() => null);
+      if (
+        !customerResponse.ok ||
+        !providerMessageId(customerProviderResponse)
+      ) {
+        logInquiryFailure("property_customer_delivery_failed", {
+          requestId,
+          status: 502,
+          durationMs: Date.now() - startedAt,
+          providerStatus: customerResponse.status,
+          providerError: providerErrorName(customerProviderResponse),
+          reason: customerResponse.ok
+            ? "missing_provider_message_id"
+            : "customer_email_provider_failed",
+        });
+      } else {
+        console.info(
+          JSON.stringify({
+            level: "info",
+            event: "property_customer_delivery_accepted",
+            route: inquiryRoute,
+            requestId,
+            status: 200,
+            durationMs: Date.now() - startedAt,
+          }),
+        );
+      }
+    } catch (error) {
+      logInquiryFailure("property_customer_delivery_failed", {
+        requestId,
+        status: 502,
+        durationMs: Date.now() - startedAt,
+        errorType: error instanceof Error ? error.name : "UnknownError",
+      });
     }
   }
 
   return jsonResponse({
     accepted: true,
+    deliveryConfirmed: true,
+    ...(propertyCustomerEmail
+      ? { propertySnapshot: propertyCustomerEmail.snapshot }
+      : {}),
     ...(storedPlannerProject
       ? {
           projectStatus: storedPlannerProject.lifecycleStatus,
           submissionId: storedPlannerProject.submissionId,
-          designGroups: storedPlannerProject.designPackages.map((designPackage) => ({
+          submittedAt: storedPlannerProject.submittedAt,
+          designGroups: submittedDesigns.map((designPackage) => ({
             variationId: designPackage.variationId,
             configurationId: designPackage.configurationId,
             lookBookUrl: designPackage.lookBookUrl,
             pdfUrl: designPackage.pdfUrl,
+            accessToken: designPackage.accessToken,
           })),
         }
       : {}),

@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { getHomeConfiguratorRegistration } from "@/data/home-configurators";
 import { parseConfigurationId } from "@/lib/lookbook/domain";
 import { getLookBookRepository } from "@/lib/lookbook/repository";
+import { canReadSavedLookBook } from "@/lib/planner-review-access";
 
 export const dynamic = "force-dynamic";
 
@@ -14,19 +15,16 @@ export const metadata: Metadata = {
   title: "Saved Look Book",
   description: "Return to a saved House Delivery home configuration.",
   robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
-function localPlannerFallback(
-  configurationId: string,
-  storageReadFailed = false,
-) {
+function localPlannerFallback(configurationId: string) {
   return (
     <>
       <SiteHeader />
       <main className="bg-[#0b0c10] text-white">
         <PlannerLocalLookBookFallback
           configurationId={configurationId}
-          storageReadFailed={storageReadFailed}
         />
       </main>
     </>
@@ -35,20 +33,22 @@ function localPlannerFallback(
 
 export default async function SavedLookBookPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ configurationId: string }>;
+  searchParams: Promise<{ print?: string; local?: string; projectAccess?: string }>;
 }) {
   const { configurationId: rawConfigurationId } = await params;
   const configurationId = parseConfigurationId(rawConfigurationId);
   if (!configurationId) notFound();
 
-  let record;
-  try {
-    record = await getLookBookRepository().findById(configurationId);
-  } catch {
-    return localPlannerFallback(configurationId, true);
+  const query = await searchParams;
+  if (query.local === "1" && query.projectAccess === undefined) {
+    return localPlannerFallback(configurationId);
   }
-  if (!record) return localPlannerFallback(configurationId);
+
+  const record = await getLookBookRepository().findById(configurationId);
+  if (!record || !canReadSavedLookBook(record, query.projectAccess)) notFound();
 
   const registration = getHomeConfiguratorRegistration(
     record.homeFamily,
@@ -71,6 +71,7 @@ export default async function SavedLookBookPage({
           definition={definition}
           configuration={record.configuration}
           configurationId={record.id}
+          printMode={query.print === "1"}
         />
       </main>
     </>

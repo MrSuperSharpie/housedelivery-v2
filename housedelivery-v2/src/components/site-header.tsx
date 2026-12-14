@@ -3,14 +3,16 @@
 import { ArrowLeft, Menu, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { HousingConciergeLauncher } from "@/components/housing-concierge-launcher";
 import { cn } from "@/lib/cn";
 import { readPlannerHomeViewReturnHref } from "@/lib/planner-design-session";
 import { usePlannerHomeViewContext } from "@/lib/use-planner-home-view-context";
 
 const links = [
-  { label: "Homes", href: "/#models" },
+  { label: "Homes", href: "/#home-types" },
+  { label: "Modular Housing", href: "/modular-housing" },
   { label: "Inclusions", href: "/inclusions" },
   { label: "How it works", href: "/how-it-works" },
   { label: "First Nations", href: "/first-nations-inspired" },
@@ -24,8 +26,20 @@ export function SiteHeader({
   showProjectReviewAction?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [plannerReturnHref, setPlannerReturnHref] = useState<string>();
   const plannerHomeContext = usePlannerHomeViewContext();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setIsOpen(false);
+      menuButton.current?.focus();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [isOpen]);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +72,7 @@ export function SiteHeader({
         </Link>
 
         <nav
-          className="hidden items-center gap-4 lg:flex xl:gap-5 2xl:gap-7"
+          className="hidden items-center gap-4 xl:flex xl:gap-5 2xl:gap-7"
           aria-label="Primary"
         >
           {links.map((link) => (
@@ -72,41 +86,42 @@ export function SiteHeader({
           ))}
         </nav>
 
-        <div className="hidden shrink-0 items-center gap-4 lg:flex xl:gap-5">
+        <div className="flex shrink-0 items-center gap-2 lg:gap-4 xl:gap-5">
           <a
             href="mailto:hello@housedelivery.ca"
             className="hidden whitespace-nowrap text-[11px] text-white/60 transition-colors hover:text-white 2xl:block 2xl:text-xs"
           >
             hello@housedelivery.ca
           </a>
+          <HousingConciergeLauncher />
           {showProjectReviewAction ? (
             <Link
               href="/plan-a-housing-project"
-              className="whitespace-nowrap border border-white bg-white px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0b0c10] transition-colors hover:bg-transparent hover:text-white xl:px-5 xl:text-[10px] 2xl:text-[11px] 2xl:tracking-[0.16em]"
+              className="hidden whitespace-nowrap border border-white bg-white px-4 py-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0b0c10] transition-colors hover:bg-transparent hover:text-white xl:block xl:px-5 xl:text-[10px] 2xl:text-[11px] 2xl:tracking-[0.16em]"
             >
-              Plan a housing project
+              Start your project
             </Link>
           ) : null}
+          <button
+            ref={menuButton}
+            type="button"
+            className="grid size-11 place-items-center xl:hidden"
+            onClick={() => setIsOpen((open) => !open)}
+            aria-expanded={isOpen}
+            aria-controls="mobile-navigation"
+            aria-label={isOpen ? "Close navigation" : "Open navigation"}
+          >
+            {isOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
-
-        <button
-          type="button"
-          className="grid size-11 place-items-center lg:hidden"
-          onClick={() => setIsOpen((open) => !open)}
-          aria-expanded={isOpen}
-          aria-controls="mobile-navigation"
-          aria-label={isOpen ? "Close navigation" : "Open navigation"}
-        >
-          {isOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
       </div>
 
       <nav
         id="mobile-navigation"
         className={cn(
-          "overflow-hidden border-t border-white/10 bg-[#0b0c10] transition-[max-height,opacity] duration-300 lg:hidden",
+          "overflow-y-auto overscroll-contain border-t border-white/10 bg-[#0b0c10] transition-[max-height,opacity] duration-300 xl:hidden",
           isOpen
-            ? "visible max-h-[32rem] opacity-100"
+            ? "visible max-h-[calc(100dvh-76px)] opacity-100"
             : "invisible max-h-0 opacity-0",
         )}
         aria-label="Mobile"
@@ -129,7 +144,7 @@ export function SiteHeader({
               className="mt-5 block bg-white px-5 py-4 text-center text-xs font-semibold uppercase tracking-[0.14em] text-[#0b0c10]"
               onClick={() => setIsOpen(false)}
             >
-              Plan a housing project
+              Start your project
             </Link>
           ) : null}
         </div>

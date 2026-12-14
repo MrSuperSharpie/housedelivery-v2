@@ -14,6 +14,9 @@ import {
   resolveHomeExteriorPresentation,
 } from "@/data/first-nations-cultural-design";
 import { models } from "@/data/models";
+import { ImageConfigContext } from "next/dist/shared/lib/image-config-context.shared-runtime";
+import { imageConfigDefault } from "next/dist/shared/lib/image-config";
+import nextConfig from "../../next.config";
 
 const indigenousInspiredCatalogueHomes = [
   "aurora",
@@ -280,4 +283,25 @@ test("missing alternate exteriors retain the Contemporary image and become Comin
       assert.equal(indigenousInspired.indigenousInspiredComingSoon, true);
     }
   }
+});
+
+
+test("preview-only models are placed after configurable homes in the collection", () => {
+  const saltSpring = models.find((model) => model.slug === "salt-spring");
+  const langley = models.find((model) => model.slug === "langley");
+  const solace = models.find((model) => model.slug === "solace");
+  assert.ok(saltSpring);
+  assert.ok(langley);
+  assert.ok(solace);
+
+  const markup = renderToStaticMarkup(
+    <ImageConfigContext.Provider value={{ ...imageConfigDefault, ...nextConfig.images }}>
+      <ModelShowcase models={[{ ...saltSpring, projectSelectionStatus: "preview-only" }, langley, solace]} />
+    </ImageConfigContext.Provider>,
+  );
+
+  assert.ok(markup.indexOf('data-model-card="langley"') < markup.indexOf('data-model-card="salt-spring"'));
+  assert.ok(markup.indexOf('data-model-card="solace"') < markup.indexOf('data-model-card="salt-spring"'));
+  assert.match(markup, /Project-specific design/);
+  assert.match(markup, /My Look Book is not currently available for this duplex model/);
 });

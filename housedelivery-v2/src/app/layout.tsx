@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 
+import { AnalyticsManager } from "@/components/analytics-manager";
+import { CampaignFooterBoundary } from "@/components/campaign-footer-boundary";
 import { SiteFooter } from "@/components/site-footer";
+import { HousingConcierge } from "@/components/housing-concierge";
 
 import "./globals.css";
 
@@ -25,6 +29,7 @@ export const metadata: Metadata = {
     "Pre-engineered component homes coordinated from permits and engineering through delivery and on-site assembly.",
   icons: {
     icon: "/favicon.ico",
+    apple: { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
   },
   openGraph: {
     title: "House Delivery Inc. | Homebuilding, made certain.",
@@ -47,8 +52,13 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        {children}
-        <SiteFooter />
+        <HousingConcierge enabled={process.env.CONCIERGE_ENABLED === "true"}>
+          {children}
+          <CampaignFooterBoundary><SiteFooter /></CampaignFooterBoundary>
+        </HousingConcierge>
+        <Suspense fallback={null}>
+          <AnalyticsManager />
+        </Suspense>
       </body>
     </html>
   );

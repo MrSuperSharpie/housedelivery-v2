@@ -15,10 +15,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 
-import { CulturalDesignReport } from "@/components/cultural-design-report";
 import { FirstNationsExteriorDirectionCard } from "@/components/first-nations-exterior-direction-card";
-import { getCulturalDesignImage } from "@/data/first-nations-cultural-design";
+import { PlannerTierComparison } from "@/components/planner-tier-comparison";
+import {
+  getCulturalDesignImage,
+  indigenousArtworkCostNotice,
+} from "@/data/first-nations-cultural-design";
+import { isHomeInclusionLevel } from "@/data/home-configurator";
+import { trackAnalyticsEvent } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
+import { parseConfigurationId } from "@/lib/lookbook/configuration-id";
+import { parseProjectLookBookAccess } from "@/lib/lookbook/paths";
+import { getPlannerLookBookDocument } from "@/lib/planner-lookbook-documents";
+import { waitForPrintImages } from "@/lib/pdf/print-images";
 import {
   addPlannerDesignVariation,
   calculatePreliminaryEstimate,
@@ -34,12 +43,14 @@ import {
   firstNationsHousingUseQuestion,
   firstNationsHousingUseSupportingText,
   getAudienceFundingCorridors,
+  getCommunityWorkforceCapacityLabels,
   getCulturalDesignReportRecords,
   getFirstNationsCulturalDesignDirectionLabel,
   getPlannerDesignProgress,
   getOpportunityReportFundingCorridors,
   getPortfolioSummary,
   getReadinessProfile,
+  hasCommunityWorkforceCapacityInterest,
   matchFundingCorridors,
   migratePlannerState,
   plannerAudienceLabels,
@@ -47,6 +58,7 @@ import {
   resizePlannerDesignVariations,
   setPlannerCulturalExteriorInterest,
   toggleCommunityWorkforceCapacitySelection,
+  usesPlannerInclusionTier,
   type FundingCorridor,
   type FundingCorridorDecision,
   type CommunityWorkforceCapacityId,
@@ -64,9 +76,13 @@ import {
   buildPlannerDesignHref,
   buildPlannerHomeViewHref,
   getPlannerReturnHref,
-  getPlannerConfigurationKey,
+  getFirstNationsLookBookReturnHref,
+  PLANNER_LOOK_BOOK_DOCUMENTS_ANCHOR,
+  getLegacyPlannerConfigurationKey,
   getPlannerReturnKey,
   getPlannerStorageKey,
+  plannerInclusionTierLabels,
+  plannerInclusionTierNote,
   type PlannerDesignReturn,
   type PlannerDesignSession,
 } from "@/lib/planner-design-session";
@@ -173,6 +189,7 @@ function getPlannerDesignSession(
     assignedQuantity: variation.assignedQuantity,
     deliveryGroup: plannerPhaseLabels[line.phase],
     returnHref: getPlannerReturnHref(audience, "planner-design-center"),
+    ...(variation.inclusionTier ? { inclusionTier: variation.inclusionTier } : {}),
     ...(variation.lookBookConfigurationId
       ? { lookBookConfigurationId: variation.lookBookConfigurationId }
       : {}),
@@ -199,7 +216,7 @@ function restoreSavedDesignConfigurations(
           }
           try {
             const saved = window.localStorage.getItem(
-              getPlannerConfigurationKey(
+              getLegacyPlannerConfigurationKey(
                 getPlannerDesignSession(
                   state.audience,
                   state.projectId,
@@ -1254,16 +1271,6 @@ function RefineStep({
     update("householdPriorities", next.length ? next : ["unknown"]);
   }
 
-  function toggleWorkforceCapacity(value: CommunityWorkforceCapacityId) {
-    update(
-      "communityWorkforceCapacity",
-      toggleCommunityWorkforceCapacitySelection(
-        state.refinement.communityWorkforceCapacity,
-        value,
-      ),
-    );
-  }
-
   const fields = [
     ["accessibility", "Accessibility / adaptability", [["unknown", "Unknown / to confirm"], ["standard", "Standard planning"], ["adaptable", "Adaptable homes required"], ["accessible", "Accessible homes required"], ["mixed", "Mixed accessibility portfolio"]]],
     ["landStatus", "Land / site status", [["unknown", "Unknown / to confirm"], ["on-reserve", "On-reserve"], ["off-reserve", "Off-reserve"], ["mixed", "Mixed land status"]]],
@@ -1308,61 +1315,6 @@ function RefineStep({
           })}
         </div>
       </fieldset> : null}
-      {isFirstNations ? (
-        <fieldset
-          data-community-workforce-capacity
-          className="mt-10 border-t border-black/16 pt-6"
-        >
-          <legend className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/46">
-            Community Workforce &amp; Capacity
-          </legend>
-          <p className="mt-3 max-w-4xl text-sm leading-6 text-black/62">
-            Keep more project value in the community. Create opportunities to
-            train and employ local members in the assembly of your homes, while
-            building skills and capacity that can support future housing
-            projects.
-          </p>
-          <p className="mt-3 max-w-4xl text-xs leading-5 text-black/46">
-            Participation, training scope, partners, employment opportunities,
-            costs and schedules are confirmed during project review.
-          </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {communityWorkforceCapacityOptions.map(({ id, label }) => {
-              const checked =
-                state.refinement.communityWorkforceCapacity.includes(id);
-              return (
-                <label
-                  key={id}
-                  className={cn(
-                    "flex min-h-14 cursor-pointer items-center gap-3 border px-4 text-sm",
-                    checked
-                      ? "border-black bg-black text-white"
-                      : unselectedControlClassName,
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleWorkforceCapacity(id)}
-                    className="sr-only"
-                  />
-                  <span
-                    className={cn(
-                      "grid size-5 shrink-0 place-items-center border",
-                      checked ? "border-white" : "border-black/25",
-                    )}
-                  >
-                    {checked ? (
-                      <Check aria-hidden="true" className="size-3" />
-                    ) : null}
-                  </span>
-                  {label}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
-      ) : null}
       <div className={cn("grid border-l border-t border-black/16 md:grid-cols-2", isFirstNations ? "mt-10" : "mt-16")}>
         {visibleFields.flatMap(([key, label, options]) => {
           const field = (
@@ -1438,6 +1390,9 @@ function DesignStep({
     )
     .find(({ variation }) => variation.status !== "complete");
 
+  const requiresTier = usesPlannerInclusionTier(state.audience);
+  const nextDesignNeedsTier = requiresTier && !nextDesign?.variation.inclusionTier;
+
   function updateLine(lineId: string, updater: (line: PlannerPortfolioLine) => PlannerPortfolioLine) {
     setState((current) => ({
       ...current,
@@ -1465,7 +1420,9 @@ function DesignStep({
           {nextDesign ? (
             <div className="sm:text-right">
               <PlannerLink
-                href={buildPlannerDesignHref(
+                href={nextDesignNeedsTier
+                  ? `#planner-design-${nextDesign.variation.id}`
+                  : buildPlannerDesignHref(
                   nextDesign.model.buildMyHref!,
                   getPlannerDesignSession(
                     state.audience,
@@ -1478,7 +1435,7 @@ function DesignStep({
                 )}
                 newTab={false}
               >
-                Design Next Group
+                {nextDesignNeedsTier ? "Choose Inclusion Tier" : "Design Next Group"}
               </PlannerLink>
               <p className="mt-2 text-[10px] text-black/44">
                 Next: {getPlannerHomeName(nextDesign.model.name)} — {nextDesign.variation.label}
@@ -1522,12 +1479,11 @@ function DesignStep({
                       model,
                       variation,
                     );
-                    const buildHref = buildPlannerDesignHref(model.buildMyHref!, session);
-                    const lookBookHref = buildPlannerDesignHref(
-                      model.lookBookHref ?? model.buildMyHref!,
-                      session,
-                      "look-book",
-                    );
+                    const tierInputId = `planner-inclusion-tier-${variation.id}`;
+                    const buildHref = !requiresTier || session.inclusionTier
+                      ? buildPlannerDesignHref(model.buildMyHref!, session)
+                      : undefined;
+                    const document = getPlannerLookBookDocument(state, model, variation, session);
                     return (
                       <section
                         key={variation.id}
@@ -1574,6 +1530,48 @@ function DesignStep({
                             Cultural design direction / Indigenous Inspiration
                           </p>
                         ) : null}
+                        {requiresTier ? (
+                          <div className="mt-6">
+                            {model.tierComparison ? (
+                              <PlannerTierComparison
+                                homeName={model.name}
+                                comparison={model.tierComparison}
+                                selectedTier={session.inclusionTier}
+                              />
+                            ) : null}
+                            <p id={`${tierInputId}-note`} className="mt-4 text-xs leading-5 text-black/60">
+                              {plannerInclusionTierNote}
+                            </p>
+                            <label htmlFor={tierInputId} className="mt-5 block">
+                              <FieldLabel>Inclusion tier</FieldLabel>
+                            </label>
+                            <select
+                              id={tierInputId}
+                              aria-describedby={`${tierInputId}-note`}
+                              value={variation.inclusionTier ?? ""}
+                              onChange={(event) => {
+                                const inclusionTier = event.currentTarget.value;
+                                if (!isHomeInclusionLevel(inclusionTier)) return;
+                                updateLine(line.id, (current) => ({
+                                  ...current,
+                                  designVariations: current.designVariations.map((candidate) =>
+                                    candidate.id === variation.id ? { ...candidate, inclusionTier } : candidate,
+                                  ),
+                                }));
+                              }}
+                              className={selectClassName}
+                            >
+                              <option value="" disabled>Choose Premium or Signature</option>
+                              <option value="premium">{plannerInclusionTierLabels.premium}</option>
+                              <option value="signature">{plannerInclusionTierLabels.signature}</option>
+                            </select>
+                            {variation.status === "complete" && session.inclusionTier && variation.configuration?.inclusionTier !== session.inclusionTier ? (
+                              <p role="status" className="mt-3 text-xs leading-5 text-black/60">
+                                Your saved Look Book stays available while you revise. The Design Studio keeps only finishes compatible with the selected tier.
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
                         <label className="mt-5 block">
                           <FieldLabel>Design Group notes</FieldLabel>
                           <textarea
@@ -1595,15 +1593,22 @@ function DesignStep({
                           />
                         </label>
                         <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 border-t border-black/12 pt-4">
+                          {!buildHref ? (
+                            <span className="self-center text-xs text-black/55">Choose an inclusion tier to open the Design Studio.</span>
+                          ) : null}
                           {variation.status === "complete" ? (
                             <>
-                              <PlannerLink href={variation.lookBookConfigurationId ? `/lookbook/${variation.lookBookConfigurationId}` : lookBookHref} newTab={Boolean(variation.lookBookConfigurationId)}>View Look Book</PlannerLink>
-                              {variation.lookBookConfigurationId ? <PlannerLink href={`/lookbook/${variation.lookBookConfigurationId}/pdf?disposition=attachment`} newTab>Download PDF</PlannerLink> : null}
-                              <PlannerLink href={buildHref} newTab={false}>Edit Design</PlannerLink>
+                              {document ? (
+                                <>
+                                  <PlannerLink href={document.viewHref} newTab={Boolean(variation.lookBookConfigurationId)}>View Look Book</PlannerLink>
+                                  {variation.lookBookConfigurationId ? <PlannerLink href={document.pdfHref} newTab>Download PDF</PlannerLink> : null}
+                                </>
+                              ) : null}
+                              {buildHref ? <PlannerLink href={buildHref} newTab={false}>Edit Design</PlannerLink> : null}
                             </>
                           ) : (
                             <>
-                              <PlannerLink href={buildHref} newTab={false}>Configure Design</PlannerLink>
+                              {buildHref ? <PlannerLink href={buildHref} newTab={false}>Configure Design</PlannerLink> : null}
                               <span className="self-center text-[9px] font-semibold uppercase tracking-[0.15em] text-black/32">Look Book available after design completion</span>
                             </>
                           )}
@@ -1758,7 +1763,28 @@ function FirstNationsProjectReadinessStep({
     setState((current) => ({
       ...current,
       readiness: { ...current.readiness, [key]: value },
+      ...(key === "communityWorkforce" && value === "no"
+        ? { refinement: { ...current.refinement, communityWorkforceCapacity: ["to-be-determined"] } }
+        : {}),
     }));
+  }
+
+  function toggleWorkforceCapacity(value: CommunityWorkforceCapacityId) {
+    setState((current) => {
+      const communityWorkforceCapacity = toggleCommunityWorkforceCapacitySelection(
+        current.refinement.communityWorkforceCapacity,
+        value,
+      );
+      const interest = current.readiness.communityWorkforce;
+      return {
+        ...current,
+        readiness:
+          interest === "undetermined" && hasCommunityWorkforceCapacityInterest(communityWorkforceCapacity)
+            ? { ...current.readiness, communityWorkforce: "explore" }
+            : current.readiness,
+        refinement: { ...current.refinement, communityWorkforceCapacity },
+      };
+    });
   }
 
   return (
@@ -1849,6 +1875,60 @@ function FirstNationsProjectReadinessStep({
         ))}
       </div>
 
+      {state.readiness.communityWorkforce !== "no" ? (
+        <fieldset
+          data-community-workforce-capacity
+          className="mt-10 border-t border-black/16 pt-6"
+        >
+          <legend className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/46">
+            Local workforce participation options
+          </legend>
+          <p className="mt-3 max-w-4xl text-sm leading-6 text-black/62">
+            Select the types of local participation or training your community
+            would like to discuss.
+          </p>
+          <p className="mt-3 max-w-4xl text-xs leading-5 text-black/46">
+            Participation, training scope, partners, employment opportunities,
+            costs and schedules are confirmed during project review.
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {communityWorkforceCapacityOptions.map(({ id, label }) => {
+              const checked =
+                state.refinement.communityWorkforceCapacity.includes(id);
+              return (
+                <label
+                  key={id}
+                  className={cn(
+                    "flex min-h-14 cursor-pointer items-center gap-3 border px-4 text-sm focus-within:outline-2 focus-within:outline-offset-2",
+                    checked
+                      ? "border-black bg-black text-white"
+                      : unselectedControlClassName,
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleWorkforceCapacity(id)}
+                    className="sr-only"
+                  />
+                  <span
+                    className={cn(
+                      "grid size-5 shrink-0 place-items-center border",
+                      checked ? "border-white" : "border-black/25",
+                    )}
+                  >
+                    {checked ? (
+                      <Check aria-hidden="true" className="size-3" />
+                    ) : null}
+                  </span>
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ) : null}
+
       <p className="mt-10 border-y border-black/16 py-6 text-sm leading-6 text-black/55">
         Scale describes the opportunity. Readiness describes what is known
         today. Neither is a government, lender or funding-program score.
@@ -1873,10 +1953,10 @@ function FirstNationsProjectReviewSummary({
   const summary = getPortfolioSummary(state.portfolio, catalog);
   const readiness = getReadinessProfile(state, catalog);
   const progress = getPlannerDesignProgress(state.portfolio, catalog);
-  const designGroupCount = state.portfolio.reduce(
-    (total, line) => total + line.designVariations.length,
-    0,
-  );
+  const designGroupCount = progress.totalDesignGroups;
+  const workforceSelections = state.readiness.communityWorkforce === "no"
+    ? []
+    : getCommunityWorkforceCapacityLabels(state.refinement.communityWorkforceCapacity);
   const knownToday = readiness.filter((item) => item.ready);
   const itemsToConfirm = readiness.filter((item) => !item.ready);
 
@@ -1924,6 +2004,7 @@ function FirstNationsProjectReviewSummary({
               <p className="font-medium">{model.name}</p>
               <p className="text-sm text-black/55">
                 {homes} {homes === 1 ? "home" : "homes"} · {plannerPhaseLabels[line.phase]}
+                {!model.designChapters.length ? " · Planning selection" : null}
               </p>
             </div>
           );
@@ -1942,7 +2023,7 @@ function FirstNationsProjectReviewSummary({
           </div>
           <button type="button" onClick={onEditDesigns} className="text-[9px] font-semibold uppercase tracking-[0.16em] text-black/52 hover:text-black">Edit</button>
         </div>
-        {summary.lines.flatMap(({ line, model }) =>
+        {summary.lines.filter(({ model }) => model.designChapters.length > 0).flatMap(({ line, model }) =>
           line.designVariations.map((variation) => (
             <div key={variation.id} className="grid gap-2 border-b border-black/14 py-4 sm:grid-cols-[1fr_auto]">
               <div>
@@ -1955,7 +2036,7 @@ function FirstNationsProjectReviewSummary({
                 </p>
               </div>
               <p className="text-sm text-black/55">
-                {variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} · {variation.status === "complete" ? "Complete" : "To configure"}
+                {variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} · {variation.status === "complete" ? "Complete" : "Planning selection"}
               </p>
             </div>
           )),
@@ -1989,6 +2070,11 @@ function FirstNationsProjectReviewSummary({
                       <span className="shrink-0 text-[8px] font-semibold uppercase tracking-[0.14em] text-black/42">{item.status}</span>
                     </div>
                     <p className="mt-2 text-xs leading-5 text-black/48">{item.detail}</p>
+                    {item.id === "communityWorkforce" && workforceSelections.length ? (
+                      <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-black/60">
+                        {workforceSelections.map((selection) => <li key={selection}>{selection}</li>)}
+                      </ul>
+                    ) : null}
                   </div>
                 )) : <p className="text-sm text-black/48">No items in this section.</p>}
               </div>
@@ -2046,6 +2132,89 @@ function ScaleReadinessStep({ state, catalog }: { state: PlannerState; catalog: 
   );
 }
 
+function OpportunityReportBrand({ cover = false }: { cover?: boolean }) {
+  const position = "absolute right-6 top-3 sm:right-10 lg:right-14 print:right-[14mm]";
+
+  return cover ? (
+    <Image
+      data-opportunity-report-brand="cover"
+      src="/images/brand/house-delivery-logo-tan.png"
+      alt="House Delivery Inc."
+      width={1370}
+      height={537}
+      unoptimized
+      className={cn(position, "top-1.5 h-8 w-auto object-contain print:top-2 print:h-[38px]")}
+    />
+  ) : (
+    <p data-opportunity-report-brand="page" className={cn(position, "text-[8px] font-semibold uppercase tracking-[0.19em] text-black/55")}>
+      House Delivery
+    </p>
+  );
+}
+
+function CompletedPlannerLookBooks({
+  state,
+  lines,
+}: {
+  state: PlannerState;
+  lines: ReturnType<typeof getPortfolioSummary>["lines"];
+}) {
+  useEffect(() => {
+    if (window.location.hash !== `#${PLANNER_LOOK_BOOK_DOCUMENTS_ANCHOR}`) return;
+    const documents = document.getElementById(PLANNER_LOOK_BOOK_DOCUMENTS_ANCHOR);
+    documents?.scrollIntoView({ block: "start" });
+    documents?.focus({ preventScroll: true });
+  }, []);
+
+  if (!usesPlannerInclusionTier(state.audience)) return null;
+
+  const documents = lines.flatMap(({ line, model }) =>
+    line.designVariations.flatMap((variation) => {
+      const session = getPlannerDesignSession(
+        state.audience, state.projectId, state.community, line, model, variation,
+      );
+      const document = getPlannerLookBookDocument(state, model, variation, {
+        ...session,
+        returnHref: state.audience === "first-nations"
+          ? getFirstNationsLookBookReturnHref(state)
+          : session.returnHref,
+      });
+      return document ? [{ key: variation.id, home: model.name, group: variation.label, ...document }] : [];
+    }),
+  );
+  if (!documents.length) return null;
+
+  const linkClass = "inline-flex min-h-11 items-center text-xs font-semibold text-black/72 underline decoration-black/32 underline-offset-4 hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4";
+  return (
+    <section
+      id={PLANNER_LOOK_BOOK_DOCUMENTS_ANCHOR}
+      tabIndex={-1}
+      aria-label="Completed Look Books"
+      data-planner-lookbook-documents
+      className="planner-screen-only mt-7 scroll-mt-44 border-y border-black/16 py-4 focus:outline-none"
+    >
+      <h3 className="text-xs font-semibold uppercase tracking-[0.15em] text-black/68">Completed Look Books</h3>
+      <ul className="mt-3 divide-y divide-black/14">
+        {documents.map(({ key, home, group, tier, browserLocal, viewHref, pdfHref }) => (
+          <li key={key} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-5">
+            <div>
+              <p className="text-sm font-medium text-black/82">{home} · {group}</p>
+              <p className="mt-1 text-xs text-black/56">{tier}{browserLocal ? " · Saved in this browser" : ""}</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-x-5">
+              <Link href={viewHref} prefetch={false} target="_blank" rel="noreferrer" className={linkClass}>View Look Book</Link>
+              <Link href={pdfHref} prefetch={false} target="_blank" rel="noreferrer" className={linkClass}>Download PDF</Link>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {documents.some((document) => document.browserLocal) ? (
+        <p className="mt-2 text-xs leading-5 text-black/56">For Look Books saved in this browser, choose Save as PDF in the print dialog.</p>
+      ) : null}
+    </section>
+  );
+}
+
 function OpportunityReport({
   state,
   onBeginReview,
@@ -2063,6 +2232,9 @@ function OpportunityReport({
   catalog: readonly PlannerCatalogItem[];
   corridors: readonly FundingCorridor[];
 }) {
+  const printInProgress = useRef(false);
+  const [printStatus, setPrintStatus] = useState<"idle" | "preparing" | "error">("idle");
+  const preparingPrint = printStatus === "preparing";
   const summary = getPortfolioSummary(state.portfolio, catalog);
   const estimate = calculatePreliminaryEstimate(state.portfolio, catalog);
   const funding = getOpportunityReportFundingCorridors(
@@ -2074,9 +2246,12 @@ function OpportunityReport({
   const savedDesigns = summary.lines.flatMap(({ line, model }) =>
     line.designVariations.flatMap((variation) =>
       variation.status === "complete"
-        ? [{ model: model.name, variation }]
+        ? [{ model, variation }]
         : [],
     ),
+  );
+  const selectedDesigns = summary.lines.flatMap(({ line, model }) =>
+    line.designVariations.map((variation) => ({ model, variation })),
   );
   const culturalDesigns = getCulturalDesignReportRecords(state, catalog);
   const servicingReadiness = readiness.find((item) => item.id === "servicing");
@@ -2100,12 +2275,41 @@ function OpportunityReport({
         ["Timing and phasing", labelValue(state.refinement.targetTiming)],
       ];
   const missingInformation = readiness.filter((item) => !item.ready).map((item) => item.label);
+  const portfolioPages = Array.from(
+    { length: Math.max(1, Math.ceil(summary.lines.length / 4)) },
+    (_, pageIndex) => summary.lines.slice(pageIndex * 4, pageIndex * 4 + 4),
+  );
+  const designPages = selectedDesigns.length
+    ? Array.from(
+        { length: Math.ceil(selectedDesigns.length / 4) },
+        (_, pageIndex) => selectedDesigns.slice(pageIndex * 4, pageIndex * 4 + 4),
+      )
+    : [selectedDesigns];
+  const coverModel = summary.lines[0]?.model;
 
-  function printReport() {
-    const previousTitle = document.title;
-    document.title = `${state.community || "Housing Project"} — Preliminary Opportunity Report`;
-    window.print();
-    document.title = previousTitle;
+  async function printReport() {
+    const report = document.getElementById("planner-opportunity-report");
+    if (!report || printInProgress.current) return;
+
+    printInProgress.current = true;
+    setPrintStatus("preparing");
+    try {
+      await waitForPrintImages("#planner-opportunity-report img");
+      if (report.isConnected) {
+        const previousTitle = document.title;
+        document.title = `${state.community || "Housing Project"} — Preliminary Opportunity Report`;
+        try {
+          window.print();
+        } finally {
+          document.title = previousTitle;
+        }
+      }
+      setPrintStatus("idle");
+    } catch {
+      setPrintStatus("error");
+    } finally {
+      printInProgress.current = false;
+    }
   }
 
   function viewReport() {
@@ -2120,106 +2324,639 @@ function OpportunityReport({
         <StepHeader eyebrow={state.audience === "first-nations" ? "07 / Opportunity report" : "08 / Preliminary opportunity report"} title="Your Opportunity Report is ready." intro="Review or download your project summary, then send it to House Delivery when you are ready." />
         <div data-planner-report-controls="top" className="mt-10 grid gap-3 lg:grid-cols-3">
           <button type="button" onClick={viewReport} className="inline-flex min-h-14 items-center justify-between gap-8 border border-black/28 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/68 transition-colors hover:border-black hover:text-black">View Opportunity Report <ArrowRight aria-hidden="true" className="size-4" /></button>
-          <button type="button" onClick={printReport} data-planner-report-download="top" className="inline-flex min-h-14 items-center justify-between gap-8 border border-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black transition-colors hover:bg-black hover:text-white">Download Opportunity Report <FileDown aria-hidden="true" className="size-4" /></button>
+          <button type="button" onClick={printReport} disabled={preparingPrint} aria-busy={preparingPrint} data-planner-report-download="top" className="inline-flex min-h-14 items-center justify-between gap-8 border border-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black transition-colors hover:bg-black hover:text-white">{preparingPrint ? "Preparing PDF…" : "Download Opportunity Report"} <FileDown aria-hidden="true" className="size-4" /></button>
           <button type="button" onClick={onBeginReview} className="inline-flex min-h-14 items-center justify-between gap-8 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-black/78">{state.audience === "first-nations" ? "Send to House Delivery Review" : "Begin Project Review"} <ArrowRight aria-hidden="true" className="size-4" /></button>
         </div>
+        <CompletedPlannerLookBooks state={state} lines={summary.lines} />
       </div>
 
-      <article id="planner-opportunity-report" tabIndex={-1} data-planner-report className="mt-16 scroll-mt-28 bg-white px-6 text-black outline-none sm:px-10 lg:px-16 xl:px-20 print:mt-0">
-        <header className="border-y border-black/18 py-9">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-black/45">House Delivery / Preliminary Opportunity Report</p>
-          {state.audience !== "first-nations" ? <p className="mt-5 text-[9px] font-semibold uppercase tracking-[0.18em] text-black/42">{plannerAudienceLabels[state.audience]}</p> : null}
-          <h2 className="mt-6 max-w-5xl text-[clamp(3.4rem,7vw,7.5rem)] font-medium leading-[0.82] tracking-[-0.075em]">{state.community || (state.audience === "first-nations" ? "Community housing opportunity" : "Housing project opportunity")}</h2>
-          <div className="mt-8 grid gap-3 text-xs uppercase tracking-[0.13em] text-black/48 sm:grid-cols-4"><p>{state.location || "Location to confirm"}</p><p>{summary.totalHomes} working {summary.totalHomes === 1 ? "home" : "homes"}</p><p>Project / {state.projectId || "Pending"}</p><p>{state.opportunityReportReference || "Reference pending"}</p></div>
-        </header>
-
-        <ReportSection number="01" title="Opportunity">
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[["Housing requirement", `${summary.totalHomes} ${summary.totalHomes === 1 ? "home" : "homes"}`], ["Model mix", `${summary.modelCount} ${summary.modelCount === 1 ? "model type" : "model types"}`], ["Sites", labelValue(state.sitePattern)], ["Horizon", labelValue(state.deliveryHorizon)]].map(([label, value]) => <dl key={label} className="border-t border-black/16 pt-4"><dt className="text-[8px] uppercase tracking-[0.16em] text-black/42">{label}</dt><dd className="mt-3 text-xl font-medium tracking-[-0.03em]">{value}</dd></dl>)}
+      <article
+        id="planner-opportunity-report"
+        tabIndex={-1}
+        data-planner-report
+        data-opportunity-report-polished
+        className="opportunity-report-document mt-16 scroll-mt-28 overflow-hidden bg-[#e7e3d8] text-black outline-none print:mt-0"
+      >
+        <section
+          data-opportunity-report-page
+          className="opportunity-report-page relative bg-[#e7e3d8] px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+        >
+          <OpportunityReportBrand cover />
+          <div className="flex items-start justify-between gap-6 border-t border-black/22 pt-4">
+            <div>
+              <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-black/50">
+                House Delivery / Preliminary Opportunity Report
+              </p>
+              <p className="mt-2 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/34">
+                Working project record / Non-binding
+              </p>
+            </div>
+            <p className="max-w-48 text-right font-mono text-[8px] uppercase leading-5 tracking-[0.12em] text-black/38">
+              {state.opportunityReportReference || "Reference pending"}
+            </p>
           </div>
-          {state.audience !== "first-nations" && Object.keys(state.audienceContext).length ? (
-            <div className="mt-8 grid gap-5 border-t border-black/16 pt-6 sm:grid-cols-2 lg:grid-cols-3">
+
+          <div className="mt-10 grid gap-7 lg:grid-cols-[1.22fr_0.78fr] lg:items-end">
+            <div>
+              {state.audience !== "first-nations" ? (
+                <p className="mb-4 text-[9px] font-semibold uppercase tracking-[0.18em] text-black/42">
+                  {plannerAudienceLabels[state.audience]}
+                </p>
+              ) : null}
+              <h2 className="max-w-4xl text-[clamp(3.2rem,7vw,6.8rem)] font-medium leading-[0.84] tracking-[-0.07em]">
+                {state.community ||
+                  (state.audience === "first-nations"
+                    ? "Community housing opportunity"
+                    : "Housing project opportunity")}
+              </h2>
+            </div>
+            <p className="max-w-md border-t border-black/18 pt-4 text-sm leading-6 text-black/58">
+              A preliminary House Delivery project snapshot bringing the housing
+              requirement, selected homes, design direction, readiness and
+              potential next pathways into one working record.
+            </p>
+          </div>
+
+          <figure className="mt-9">
+            <div className="relative h-[19rem] overflow-hidden bg-black/8">
+              <Image
+                src={coverModel?.image ?? "/images/opportunity-report/opportunity-report-cover.jpg"}
+                alt={coverModel ? `${coverModel.name} exterior` : "Representative House Delivery interior design reference"}
+                fill
+                unoptimized
+                loading="eager"
+                sizes="100vw"
+                className="object-cover"
+              />
+            </div>
+            <figcaption className="mt-3 flex flex-col gap-1 border-t border-black/16 pt-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
+              <span className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/42">
+                {coverModel ? `Selected home / ${coverModel.name}` : "Visual reference only / Representative interior design inspiration"}
+              </span>
+              <span className="max-w-md text-[9px] leading-4 text-black/46 sm:text-right">
+                {coverModel
+                  ? "Architectural model image. Project-specific adaptations remain subject to review."
+                  : "Project-specific homes appear in the Working Portfolio and Design Direction sections."}
+              </span>
+            </figcaption>
+          </figure>
+
+          <div className="mt-7 grid border-l border-t border-black/16 sm:grid-cols-4">
+            {[
+              ["Housing requirement", `${summary.totalHomes} ${summary.totalHomes === 1 ? "home" : "homes"}`],
+              ["Model mix", `${summary.modelCount} ${summary.modelCount === 1 ? "model" : "models"}`],
+              ["Sites", labelValue(state.sitePattern)],
+              ["Horizon", labelValue(state.deliveryHorizon)],
+            ].map(([label, value]) => (
+              <dl key={label} className="border-b border-r border-black/16 p-4">
+                <dt className="text-[7px] font-semibold uppercase tracking-[0.16em] text-black/38">
+                  {label}
+                </dt>
+                <dd className="mt-3 text-base font-medium tracking-[-0.025em]">
+                  {value}
+                </dd>
+              </dl>
+            ))}
+          </div>
+        </section>
+
+        {portfolioPages.map((portfolioPage, pageIndex) => (
+          <section
+            key={`portfolio-page-${pageIndex}`}
+            data-opportunity-report-page
+            className="opportunity-report-page relative bg-white px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+          >
+            <OpportunityReportBrand />
+            <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
+              <div>
+                <p className="font-mono text-[9px] text-black/34">
+                  01{pageIndex ? " / CONT." : ""}
+                </p>
+                <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                  Working portfolio
+                </p>
+              </div>
+              <div>
+                <h3 className="max-w-4xl text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+                  {pageIndex === 0 ? (
+                    <>
+                      The project homes,
+                      <br />
+                      <span className="text-black/32">clearly documented.</span>
+                    </>
+                  ) : (
+                    <>
+                      Working portfolio,
+                      <br />
+                      <span className="text-black/32">continued.</span>
+                    </>
+                  )}
+                </h3>
+                {pageIndex === 0 ? (
+                  <p className="mt-5 max-w-3xl text-sm leading-6 text-black/54">
+                    This is the actual working portfolio recorded for the project.
+                    The selected model imagery below documents each home in the
+                    working portfolio; project-specific adaptations remain subject to review.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="mt-10 grid gap-x-8 gap-y-0 sm:grid-cols-2">
+              {portfolioPage.map(({ line, model }) => {
+                const homes = line.quantity * model.homesPerSelection;
+                return (
+                  <article key={line.id} className="border-t border-black/16 py-5">
+                    <div className="opportunity-portfolio-image relative mb-3 h-32 overflow-hidden bg-black/6">
+                      <Image
+                        src={model.image}
+                        alt={`${model.name} architectural model`}
+                        fill
+                        unoptimized
+                        loading="eager"
+                        sizes="(min-width: 640px) 50vw, 100vw"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="flex items-start justify-between gap-5">
+                      <div>
+                        <p className="text-xl font-medium tracking-[-0.035em]">
+                          {model.name}
+                        </p>
+                        <p className="mt-2 text-[10px] leading-5 text-black/48">
+                          {model.family === "standardized-catalogue"
+                            ? "Standardized Catalogue Design"
+                            : model.family === "laneway-carriage-home"
+                              ? "Laneway / Carriage Home"
+                              : "Custom Home"}
+                          {model.squareFeet
+                            ? ` / ${model.squareFeet.toLocaleString()} sq. ft.`
+                            : ""}
+                        </p>
+                      </div>
+                      <p className="text-right text-[8px] font-semibold uppercase leading-4 tracking-[0.12em] text-black/40">
+                        {homes} {homes === 1 ? "home" : "homes"}
+                        <br />
+                        {plannerPhaseLabels[line.phase]}
+                      </p>
+                    </div>
+                    {line.designVariations.length ? (
+                      <div className="mt-4 space-y-2 border-t border-black/10 pt-3">
+                        {line.designVariations.map((variation) => (
+                          <p key={variation.id} className="text-[9px] leading-4 text-black/46">
+                            {variation.projectDesignName ??
+                              `${getPlannerHomeName(model.name)} - ${variation.label}`}
+                            {" / "}
+                            {variation.assignedQuantity} assigned
+                            {variation.status === "complete" ? " / Look Book complete" : " / Design to configure"}
+                          </p>
+                        ))}
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+
+        <section
+          data-opportunity-report-page
+          className="opportunity-report-page relative bg-white px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+        >
+          <OpportunityReportBrand />
+          <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
+            <div>
+              <p className="font-mono text-[9px] text-black/34">01-03</p>
+              <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                Opportunity / Feasibility
+              </p>
+            </div>
+            <div>
+              <h3 className="max-w-3xl text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+                What we know now,
+                <br />
+                <span className="text-black/32">and what still needs work.</span>
+              </h3>
+            </div>
+          </div>
+
+          <div className="mt-10 grid border-l border-t border-black/16 sm:grid-cols-3">
+            {[
+              ["Low", estimate.low],
+              ["Base planning case", estimate.base],
+              ["High", estimate.high],
+            ].map(([label, value]) => (
+              <dl
+                key={label as string}
+                className="border-b border-r border-black/16 bg-[#f2efe7] p-5"
+              >
+                <dt className="text-[7px] font-semibold uppercase tracking-[0.16em] text-black/38">
+                  {label}
+                </dt>
+                <dd className="mt-8 text-xl font-medium leading-tight tracking-[-0.03em]">
+                  {formatPlanningValue(value as number | null)}
+                </dd>
+              </dl>
+            ))}
+          </div>
+          <p className="mt-4 max-w-4xl text-[10px] leading-5 text-black/46">
+            Preliminary feasibility only - not a quotation. Potential funding
+            has not been deducted. Design direction does not change pricing
+            without a controlled commercial delta.
+          </p>
+
+          <div className="mt-10">
+            <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+              Major range drivers
+            </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {majorRangeDrivers.map(([label, value]) => (
+                <div key={label} className="border border-black/14 p-4">
+                  <p className="text-[7px] font-semibold uppercase tracking-[0.15em] text-black/36">
+                    {label}
+                  </p>
+                  <p className="mt-3 text-sm leading-5">{value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-8">
+            <div className="flex items-end justify-between gap-4 border-b border-black/18 pb-3">
+              <div>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                  Project readiness
+                </p>
+                <h4 className="mt-2 text-2xl font-medium tracking-[-0.045em]">
+                  Known today / Items to confirm
+                </h4>
+              </div>
+              <span className="text-right text-[8px] font-semibold uppercase leading-4 tracking-[0.14em] text-black/34">
+                {knownReadiness.length} identified
+                <br />
+                {unresolvedReadiness.length} open
+              </span>
+            </div>
+            <div className="grid gap-x-7 sm:grid-cols-2">
+              {readiness.map((item) => (
+                <div
+                  key={item.id}
+                  className="grid grid-cols-[1fr_auto] gap-3 border-b border-black/13 py-2.5"
+                >
+                  <div>
+                    <p className="text-[13px] font-medium">{item.label}</p>
+                    <p className="mt-1 text-[9px] leading-4 text-black/48">
+                      {item.detail}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "self-start px-2 py-1 text-[6.5px] font-semibold uppercase tracking-[0.11em]",
+                      item.ready
+                        ? "bg-black text-white"
+                        : "border border-black/18 text-black/42",
+                    )}
+                  >
+                    {item.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {designPages.map((designPage, pageIndex) => {
+          const isLastDesignPage = pageIndex === designPages.length - 1;
+          return (
+            <section
+              key={`design-page-${pageIndex}`}
+              data-opportunity-report-page
+              className="opportunity-report-page relative bg-[#e7e3d8] px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+            >
+              <OpportunityReportBrand />
+              <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
+                <div>
+                  <p className="font-mono text-[9px] text-black/34">
+                    04{pageIndex ? " / CONT." : ""}
+                  </p>
+                  <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                    Design direction
+                  </p>
+                </div>
+                <div>
+                  <h3 className="max-w-4xl text-[clamp(2.5rem,4.7vw,4.6rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+                    {pageIndex === 0 ? (
+                      <>
+                        The homes are selected.
+                        <br />
+                        <span className="text-black/32">
+                          The design direction is taking shape.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Design direction,
+                        <br />
+                        <span className="text-black/32">continued.</span>
+                      </>
+                    )}
+                  </h3>
+                  {pageIndex === 0 ? (
+                    <p className="mt-4 max-w-3xl text-[12px] leading-5 text-black/54">
+                      {selectedDesigns.length} selected{" "}
+                      {selectedDesigns.length === 1 ? "Design Group" : "Design Groups"};{" "}
+                      {savedDesigns.length} completed Look{" "}
+                      {savedDesigns.length === 1 ? "Book" : "Books"}. Model images
+                      show the selected homes. Completed Look Books record any
+                      personalized design direction for later review.
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              {designPage.length ? (
+                <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                  {designPage.map(({ model, variation }) => {
+                    const selectionLevels = getDesignSelectionLevelLabels(variation);
+                    const culturalImage = variation.culturalExteriorInterest
+                      ? getCulturalDesignImage(model.id.replace(/^custom:/, ""))
+                      : undefined;
+                    return (
+                      <article
+                        key={variation.id}
+                        className="overflow-hidden border border-black/14 bg-white/45"
+                      >
+                        <div className="relative aspect-[2/1] bg-black/6">
+                          <Image
+                            src={culturalImage?.src ?? model.image}
+                            alt={culturalImage?.alt ?? `${model.name} exterior`}
+                            fill
+                            unoptimized
+                            loading="eager"
+                            sizes="(min-width: 640px) 50vw, 100vw"
+                            className="object-cover"
+                          />
+                        </div>
+                        <div className="p-3">
+                          <p className="text-[7px] font-semibold uppercase tracking-[0.15em] text-black/38">
+                            {variation.status !== "complete"
+                              ? "Selected model / Design to configure"
+                              : variation.culturalExteriorInterest
+                              ? "Indigenous Inspiration"
+                              : "Contemporary"}
+                          </p>
+                          <h4 className="mt-1.5 text-base font-medium leading-5 tracking-[-0.03em]">
+                            {variation.projectDesignName ??
+                              `${getPlannerHomeName(model.name)} - ${variation.label}`}
+                          </h4>
+                          <p className="mt-1.5 text-[8px] leading-4 text-black/50">
+                            Assigned to {variation.assignedQuantity}{" "}
+                            {variation.assignedQuantity === 1 ? "home" : "homes"}
+                            {selectionLevels.length
+                              ? ` / ${selectionLevels.join(" / ")} selections`
+                              : ""}
+                          </p>
+                          {variation.status === "complete" && variation.lookBookReference ? (
+                            <p className="mt-1.5 font-mono text-[7px] uppercase tracking-[0.1em] text-black/38">
+                              Look Book / {variation.lookBookReference}
+                            </p>
+                          ) : null}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="mt-9 border-y border-black/16 py-8 text-sm text-black/52">
+                  Design direction has not yet been recorded. Technical and
+                  project-specific approvals remain separate.
+                </p>
+              )}
+
+              {isLastDesignPage && culturalDesigns.length ? (
+                <div className="mt-3 border-t border-black/16 pt-3">
+                  <p className="text-[7px] font-semibold uppercase tracking-[0.16em] text-black/38">
+                    Cultural design direction
+                  </p>
+                  <div className="mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+                    {culturalDesigns.map((record) => (
+                      <p key={record.id} className="text-[8px] leading-4 text-black/48">
+                        <span className="font-medium text-black/66">{record.designName}</span>
+                        {" — "}Indigenous Inspiration selected and carried into the
+                        project Look Book.
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-2 border-t border-black/12 pt-2 text-[7.5px] leading-4 text-black/42">
+                    {indigenousArtworkCostNotice}
+                  </p>
+                </div>
+              ) : null}
+
+              {isLastDesignPage ? (
+                <p className="mt-3 max-w-4xl border-t border-black/16 pt-3 text-[8px] leading-4 text-black/44">
+                  Optional Design Development is available following project
+                  review. Scope and pricing will be discussed before any work
+                  is authorized. Factory design-development and virtual
+                  walkthrough services remain separate from this report.
+                </p>
+              ) : null}
+            </section>
+          );
+        })}
+
+        <section
+          data-opportunity-report-page
+          className="opportunity-report-page relative bg-white px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+        >
+          <OpportunityReportBrand />
+          <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
+            <div>
+              <p className="font-mono text-[9px] text-black/34">07-08</p>
+              <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                Capacity / Funding
+              </p>
+            </div>
+            <div>
+              <h3 className="max-w-4xl text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+                Build the project pathway,
+                <br />
+                <span className="text-black/32">not just the homes.</span>
+              </h3>
+            </div>
+          </div>
+
+          <div className="mt-9 grid gap-5 border-y border-black/18 py-6 lg:grid-cols-[0.32fr_1fr]">
+            <div>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                {state.audience === "first-nations"
+                  ? "Community workforce & capacity"
+                  : "Delivery capability"}
+              </p>
+              <p className="mt-2 text-[8px] font-semibold uppercase tracking-[0.15em] text-black/32">
+                {state.audience === "first-nations"
+                  ? workforceReadiness?.status ?? "Not Yet Determined"
+                  : "Project review"}
+              </p>
+            </div>
+            <p className="max-w-3xl text-sm leading-6 text-black/56">
+              {state.audience === "first-nations"
+                ? workforceReadiness?.detail ??
+                  "Community workforce and capacity interest not yet determined."
+                : `Delivery / trade capacity: ${labelValue(state.refinement.localLabour)}. Assembly / maintenance responsibilities: ${labelValue(state.refinement.trainingObjectives)}.`}
+            </p>
+          </div>
+
+          <div className="mt-9">
+            <div className="flex items-end justify-between gap-5">
+              <div>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                  {state.audience === "first-nations"
+                    ? "Funding & grant corridors"
+                    : "Funding and financing context"}
+                </p>
+                <h4 className="mt-2 text-2xl font-medium tracking-[-0.045em]">
+                  Potential corridors for review
+                </h4>
+              </div>
+              <p className="text-right text-[8px] uppercase leading-4 tracking-[0.13em] text-black/32">
+                Program eligibility
+                <br />
+                remains subject to review
+              </p>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {funding.map((item) => (
+                <article key={item.id} className="border border-black/14 p-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <p className="text-[7px] font-semibold uppercase tracking-[0.14em] text-black/38">
+                      {item.relevance}
+                      {item.decision
+                        ? ` / ${fundingDecisionLabels[item.decision]}`
+                        : ""}
+                    </p>
+                    <span className="text-[7px] uppercase tracking-[0.12em] text-black/28">
+                      {item.organization}
+                    </span>
+                  </div>
+                  <h5 className="mt-3 text-base font-medium leading-5 tracking-[-0.03em]">
+                    {item.title}
+                  </h5>
+                  <p className="mt-3 text-[10px] leading-4 text-black/50">
+                    {item.confirmationNeeded}
+                  </p>
+                  <a
+                    href={item.officialSource}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-4 inline-block border-b border-black/24 pb-1 text-[7px] font-semibold uppercase tracking-[0.14em] text-black/45"
+                  >
+                    Official program source
+                  </a>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section
+          data-opportunity-report-page
+          data-opportunity-report-section="next"
+          className="opportunity-report-page relative bg-[#e7e3d8] px-6 py-10 sm:px-10 sm:py-12 lg:px-14"
+        >
+          <OpportunityReportBrand />
+          <div className="grid gap-8 border-t border-black/20 pt-4 lg:grid-cols-[0.36fr_1fr]">
+            <div>
+              <p className="font-mono text-[9px] text-black/34">09</p>
+              <p className="mt-3 text-[8px] font-semibold uppercase tracking-[0.18em] text-black/40">
+                Assumptions / Next
+              </p>
+            </div>
+            <div>
+              <h3 className="max-w-4xl text-[clamp(2.6rem,5vw,5rem)] font-medium leading-[0.9] tracking-[-0.06em]">
+                A clearer basis
+                <br />
+                <span className="text-black/32">for the next conversation.</span>
+              </h3>
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-4 lg:grid-cols-3">
+            {[
+              ["Assumptions", estimate.assumptions],
+              ["Exclusions", estimate.exclusions],
+              [
+                "Missing information",
+                missingInformation.length
+                  ? missingInformation
+                  : ["No primary information gaps flagged at this stage."],
+              ],
+            ].map(([title, items]) => (
+              <section key={title as string} className="border-t border-black/18 pt-4">
+                <p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/40">
+                  {title as string}
+                </p>
+                <ul className="mt-4 space-y-3 text-[10px] leading-5 text-black/52">
+                  {(items as readonly string[]).map((item) => (
+                    <li key={item} className="grid grid-cols-[auto_1fr] gap-3">
+                      <span className="text-black/24">—</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+
+          {state.audience !== "first-nations" &&
+          Object.keys(state.audienceContext).length ? (
+            <div className="mt-9 grid gap-4 border-t border-black/18 pt-5 sm:grid-cols-3">
               {Object.entries(state.audienceContext).map(([key, value]) => (
-                <p key={key} className="text-sm">
-                  <span className="text-black/42">{audienceContextLabel(key)}</span>
+                <p key={key} className="text-[10px] leading-5">
+                  <span className="text-black/40">{audienceContextLabel(key)}</span>
                   <br />
                   {labelValue(value)}
                 </p>
               ))}
             </div>
           ) : null}
-        </ReportSection>
 
-        <ReportSection number="02" title="Portfolio and phases">
-          <div className="border-t border-black/16">
-            {summary.lines.map(({ line, model }) => <div key={line.id} className="grid grid-cols-[1fr_auto] gap-5 border-b border-black/16 py-4 text-sm"><div><p className="font-medium">{model.name}</p><p className="mt-1 text-xs text-black/45">{model.family === "standardized-catalogue" ? "Standardized Catalogue Design" : model.family === "laneway-carriage-home" ? "Laneway / Carriage Home" : "Custom Home"}{model.squareFeet ? ` / ${model.squareFeet.toLocaleString()} sq. ft.` : ""}</p></div><p className="text-right">{line.quantity} × {model.homesPerSelection} {model.homesPerSelection === 1 ? "home" : "homes"}<br /><span className="text-xs text-black/45">{plannerPhaseLabels[line.phase]}</span></p></div>)}
-          </div>
-        </ReportSection>
-
-        <ReportSection number="03" title="Preliminary feasibility">
-          <div className="grid border-l border-t border-black/16 sm:grid-cols-3">{[["Low", estimate.low], ["Base planning case", estimate.base], ["High", estimate.high]].map(([label, value]) => <dl key={label as string} className="border-b border-r border-black/16 p-5"><dt className="text-[8px] uppercase tracking-[0.16em] text-black/42">{label}</dt><dd className="mt-8 text-xl font-medium leading-tight">{formatPlanningValue(value as number | null)}</dd></dl>)}</div>
-          <p className="mt-5 text-xs leading-5 text-black/52">Preliminary feasibility only—not a quotation. Potential funding has not been deducted. Design direction does not change pricing without a controlled commercial delta.</p>
-        </ReportSection>
-
-        <ReportSection number="04" title="Design direction">
-          <p className="mb-6 max-w-4xl text-sm leading-6 text-black/58">
-            {savedDesigns.length} completed {savedDesigns.length === 1 ? "Design Group" : "Design Groups"}. The completed Look Book establishes the preliminary design direction for each Design Group. Following House Delivery review and the appropriate project authorization, these selections can be used for factory design development, virtual walkthrough preparation and project-specific specification review.
-          </p>
-          {savedDesigns.length ? <div className="grid gap-3 sm:grid-cols-2">{savedDesigns.map(({ model, variation }) => { const selectionLevels = getDesignSelectionLevelLabels(variation); return <p key={variation.id} className="border-t border-black/16 pt-3 text-sm"><span className="text-black/42">{variation.projectDesignName ?? `${getPlannerHomeName(model)} — ${variation.label}`}</span><br />Assigned to {variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} · {variation.culturalExteriorInterest ? "Indigenous Inspiration" : "Contemporary"}{selectionLevels.length ? ` · ${selectionLevels.join(" / ")} selections` : ""}{variation.lookBookReference ? ` · Look Book ${variation.lookBookReference}` : ""}</p>; })}</div> : <p className="text-sm text-black/52">Design direction has not yet been recorded. Technical and project-specific approvals remain separate.</p>}
-          <CulturalDesignReport records={culturalDesigns} />
-          <p className="mt-7 max-w-4xl border-t border-black/16 pt-5 text-xs leading-5 text-black/52">
-            Factory design-development and virtual walkthrough services are a separate paid next-stage service and are not included simply by completing this Opportunity Report. No fee is due unless it is separately disclosed and authorized.
-          </p>
-        </ReportSection>
-
-        <ReportSection number="05" title="Major range drivers">
-          <div className="grid gap-3 sm:grid-cols-2">{majorRangeDrivers.map(([label, value]) => <p key={label} className="border-t border-black/16 pt-3 text-sm"><span className="text-black/42">{label}</span><br />{value}</p>)}</div>
-        </ReportSection>
-
-        <ReportSection number="06" title="Project readiness">
-          <div className="grid gap-10 lg:grid-cols-2">
-            <div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Known Today</p><div className="mt-4">{knownReadiness.length ? knownReadiness.map((item) => <div key={item.id} className="border-t border-black/16 py-3"><div className="flex items-start justify-between gap-4"><p className="text-sm font-medium">{item.label}</p><span className="text-[8px] font-semibold uppercase tracking-[0.14em] text-black/42">{item.status}</span></div><p className="mt-2 text-xs text-black/48">{item.detail}</p></div>) : <p className="text-sm text-black/48">No readiness items identified yet.</p>}</div></div>
-            <div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Items to Confirm</p><div className="mt-4">{unresolvedReadiness.length ? unresolvedReadiness.map((item) => <div key={item.id} className="border-t border-black/16 py-3"><div className="flex items-start justify-between gap-4"><p className="text-sm font-medium">{item.label}</p><span className="text-[8px] font-semibold uppercase tracking-[0.14em] text-black/42">{item.status}</span></div><p className="mt-2 text-xs text-black/48">{item.detail}</p></div>) : <p className="text-sm text-black/48">No primary readiness items remain unresolved.</p>}</div></div>
-          </div>
-        </ReportSection>
-
-        <ReportSection number="07" title={state.audience === "first-nations" ? "Community workforce & capacity" : state.audience === "developer" ? "Development and delivery capability" : state.audience === "general-contractor" ? "Procurement, logistics and delivery capability" : "Community delivery and operating capability"}>
-          {state.audience === "first-nations" ? (
-            <div
-              data-report-community-workforce-capacity
-            >
-              <p className="max-w-4xl text-sm leading-6 text-black/60">
-                {workforceReadiness?.detail ?? "Community workforce and capacity interest not yet determined."}
-              </p>
-              <p className="mt-5 text-[9px] font-semibold uppercase tracking-[0.16em] text-black/42">{workforceReadiness?.status ?? "Not Yet Determined"}</p>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
+          <div className="mt-12 bg-[#0b0c10] p-6 text-white sm:p-8">
+            <p className="text-[8px] font-semibold uppercase tracking-[0.19em] text-white/42">
+              Next pathway
+            </p>
+            <ol className="mt-5 grid gap-x-5 gap-y-3 sm:grid-cols-2">
               {[
-                ["Delivery / trade capacity", labelValue(state.refinement.localLabour)],
-                ["Assembly / maintenance responsibilities", labelValue(state.refinement.trainingObjectives)],
-              ].map(([label, value]) => (
-                <p key={label} className="border-t border-black/16 pt-3 text-sm">
-                  <span className="text-black/42">{label}</span><br />{value}
-                </p>
+                "House Delivery project review",
+                "Letter of Understanding, if agreed",
+                "Optional Design Development, with separate authorization",
+                "Factory walkthrough and specification development, if authorized",
+                "Final or refined project pricing",
+                "Definitive agreement, if agreed",
+              ].map((step, index) => (
+                <li key={step} className="grid grid-cols-[auto_1fr] gap-3 border-t border-white/20 pt-2.5">
+                  <span className="font-mono text-[9px] text-white/45">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="text-[12px] font-medium leading-5 text-white/90">{step}</span>
+                </li>
               ))}
+            </ol>
+            <div className="mt-8 grid gap-5 border-t border-white/14 pt-5 lg:grid-cols-[1fr_auto] lg:items-end">
+              <p className="max-w-3xl text-[10px] leading-5 text-white/46">
+                This preliminary report is for early opportunity planning only.
+                It is not a quotation, funding decision, technical approval,
+                permit opinion or commitment to deliver. Project-specific
+                professional review, adaptation and jurisdictional approval are
+                required.
+              </p>
+              <div className="text-right font-mono text-[8px] uppercase leading-5 tracking-[0.12em] text-white/34">
+                <p>Project / {state.projectId || "Pending"}</p>
+                <p>{state.opportunityReportReference || "Reference pending"}</p>
+              </div>
             </div>
-          )}
-        </ReportSection>
-
-        <ReportSection number="08" title={state.audience === "first-nations" ? "Funding & grant corridors" : "Funding and financing context"}>
-          <div className="space-y-4">{funding.map((item) => <div key={item.id} className="border-t border-black/16 pt-3"><p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-black/42">{item.relevance}{item.decision ? ` / ${fundingDecisionLabels[item.decision]}` : ""}</p><p className="mt-2 text-sm font-medium">{item.title}</p><p className="mt-1 text-xs leading-5 text-black/50">{item.confirmationNeeded}</p><p className="mt-1 break-all text-[9px] text-black/38">{item.officialSource}</p></div>)}</div>
-        </ReportSection>
-
-        <ReportSection number="09" title="Assumptions, exclusions and missing information">
-          <div className="grid gap-8 lg:grid-cols-3"><div><p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/42">Assumptions</p><ul className="mt-4 space-y-2 text-xs leading-5 text-black/55">{estimate.assumptions.map((item) => <li key={item}>— {item}</li>)}</ul></div><div><p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/42">Exclusions</p><ul className="mt-4 space-y-2 text-xs leading-5 text-black/55">{estimate.exclusions.map((item) => <li key={item}>— {item}</li>)}</ul></div><div><p className="text-[8px] font-semibold uppercase tracking-[0.16em] text-black/42">Missing information</p><ul className="mt-4 space-y-2 text-xs leading-5 text-black/55">{missingInformation.length ? missingInformation.map((item) => <li key={item}>— {item}</li>) : <li>— No primary information gaps flagged at this stage.</li>}</ul></div></div>
-        </ReportSection>
-
-        <footer className="mt-14 bg-[#0b0c10] p-6 text-white sm:p-9">
-          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/45">Next pathway</p>
-          <p className="mt-5 text-xl font-medium leading-8 tracking-[-0.025em]">House Delivery Review → LOU → Separate Design Development Authorization → Factory Virtual Walkthrough &amp; Specification Development → Final / Refined Project Pricing → Definitive Agreement</p>
-          <p className="mt-7 max-w-4xl text-xs leading-5 text-white/48">This preliminary report is for early opportunity planning only. It is not a quotation, funding decision, technical approval, permit opinion or commitment to deliver. Project-specific professional review, adaptation and jurisdictional approval are required.</p>
-        </footer>
+          </div>
+        </section>
       </article>
 
       <div data-planner-completion-actions className="planner-screen-only mt-10 border-y border-black/18 py-8 sm:py-10">
@@ -2237,10 +2974,12 @@ function OpportunityReport({
           <button
             type="button"
             onClick={printReport}
+            disabled={preparingPrint}
+            aria-busy={preparingPrint}
             data-planner-report-download="bottom"
             className="inline-flex min-h-14 items-center justify-between gap-8 border border-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-black transition-colors hover:bg-black hover:text-white"
           >
-            Download Opportunity Report <FileDown aria-hidden="true" className="size-4" />
+            {preparingPrint ? "Preparing PDF…" : "Download Opportunity Report"} <FileDown aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
@@ -2268,13 +3007,21 @@ function OpportunityReport({
         </div>
       </div>
 
+      {printStatus === "error" ? (
+        <p role="alert" className="planner-screen-only fixed bottom-16 right-3 z-40 max-w-[calc(100vw-1.5rem)] border border-black/18 bg-white px-4 py-3 text-xs leading-5 sm:bottom-20 sm:right-6">
+          A report image couldn’t load. Refresh the page and try again.
+        </p>
+      ) : null}
+
       <button
         type="button"
         onClick={printReport}
+        disabled={preparingPrint}
+        aria-busy={preparingPrint}
         data-planner-report-download="persistent"
         className="planner-screen-only fixed bottom-3 right-3 z-40 inline-flex min-h-11 max-w-[calc(100vw-1.5rem)] items-center gap-3 border border-black/18 bg-white px-4 text-[9px] font-semibold uppercase tracking-[0.15em] text-black shadow-[0_12px_36px_rgba(0,0,0,0.16)] transition-colors hover:border-black sm:bottom-6 sm:right-6"
       >
-        <FileDown aria-hidden="true" className="size-3.5" /> Download Report
+        <FileDown aria-hidden="true" className="size-3.5" /> {preparingPrint ? "Preparing PDF…" : "Download Report"}
       </button>
     </div>
   );
@@ -2284,20 +3031,23 @@ function isAcceptedProjectReviewResponse(
   value: unknown,
 ): value is {
   accepted: true;
+  deliveryConfirmed: true;
   projectStatus?: string;
   submissionId?: string;
+  submittedAt?: string;
   designGroups?: readonly {
     variationId: string;
     configurationId: string;
-    lookBookUrl: string;
-    pdfUrl: string;
+    accessToken?: string;
   }[];
 } {
   return (
     typeof value === "object" &&
     value !== null &&
     "accepted" in value &&
-    value.accepted === true
+    value.accepted === true &&
+    "deliveryConfirmed" in value &&
+    value.deliveryConfirmed === true
   );
 }
 
@@ -2313,7 +3063,7 @@ function SubmittedProjectJourney({
 }) {
   const milestones = [
     ["House Delivery Review", "Current", "House Delivery checks the submitted project, readiness information and completed design packages."],
-    ["Letter of Understanding", "Next", "An authorized Nation representative reviews the preliminary project basis. This is separate from paid design work and is not a purchase agreement."],
+    ["Letter of Understanding", "Next", "An authorized Nation representative reviews the preliminary project basis before any separate paid design work."],
     ["Design Development", "Separate authorization", "Each unique Design Group is one potential factory design-development output. Any fee remains to be configured, disclosed and separately authorized."],
     ["Virtual Walkthrough", "After payment + release", "Only after the LOU, separate authorization, payment clearance and explicit House Delivery release can a design package move to factory development."],
     ["Final Pricing", "After factory development", "House Delivery refines project pricing after sufficient project-specific walkthrough and specification development."],
@@ -2337,30 +3087,34 @@ function SubmittedProjectJourney({
         ))}
       </div>
 
-      <section className="mt-9 border-y border-black/18 py-7">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Your design moves with the project</p>
-        <p className="mt-4 max-w-4xl text-sm leading-6 text-black/58">
-          Your completed Look Book establishes the design direction for each project home group. Following House Delivery&apos;s project review and an agreed Letter of Understanding, the selected materials, finishes and design direction can move into factory design development.
-        </p>
-        <p className="mt-4 max-w-4xl text-sm leading-6 text-black/58">
-          The factory then uses the approved design brief to prepare the project-specific virtual walkthrough and refine specifications required for final pricing. Factory design-development and virtual walkthrough services are a separate paid next-stage service. Any fee will be disclosed and authorized before that work begins.
-        </p>
-      </section>
+      {completedDesigns.length ? (
+        <>
+          <section className="mt-9 border-y border-black/18 py-7">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Your design moves with the project</p>
+            <p className="mt-4 max-w-4xl text-sm leading-6 text-black/58">
+              Each completed Look Book establishes the design direction for the homes assigned to its group. Following House Delivery&apos;s project review and an agreed Letter of Understanding, the selected materials, finishes and design direction can move into factory design development.
+            </p>
+            <p className="mt-4 max-w-4xl text-sm leading-6 text-black/58">
+              The factory then uses the approved design brief to prepare the project-specific virtual walkthrough and refine specifications required for final pricing. Factory design-development and virtual walkthrough services are a separate paid next-stage service. Any fee will be disclosed and authorized before that work begins.
+            </p>
+          </section>
 
-      <section className="mt-9">
-        <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Design Development Authorization / Not authorized</p>
-        <p className="mt-3 max-w-3xl text-xs leading-5 text-black/50">
-          One requirement is shown per unique Design Group—not per physical home. This is a future separate authorization, not part of the LOU or this submission.
-        </p>
-        <div className="mt-5 border-t border-black/16">
-          {completedDesigns.map(({ model, variation }) => (
-            <div key={variation.id} className="grid gap-2 border-b border-black/16 py-4 text-sm sm:grid-cols-[1fr_auto]">
-              <p>{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`}<br /><span className="text-xs text-black/44">{variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} / One design-development package</span></p>
-              <p className="text-black/52">Fee: To be configured<br /><span className="text-xs">Status: Not authorized</span>{variation.lookBookConfigurationId ? <><br /><Link href={`/lookbook/${variation.lookBookConfigurationId}`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">View Look Book</Link>{" / "}<Link href={`/lookbook/${variation.lookBookConfigurationId}/pdf?disposition=attachment`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">PDF</Link></> : null}</p>
+          <section className="mt-9">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/44">Optional Design Development</p>
+            <p className="mt-3 max-w-3xl text-xs leading-5 text-black/50">
+              Available following project review. Scope and pricing will be discussed before any work is authorized.
+            </p>
+            <div className="mt-5 border-t border-black/16">
+              {completedDesigns.map(({ model, variation }) => (
+                <div key={variation.id} className="grid gap-2 border-b border-black/16 py-4 text-sm sm:grid-cols-[1fr_auto]">
+                  <p>{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`}<br /><span className="text-xs text-black/44">{variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} / One design-development package</span></p>
+                  {variation.lookBookConfigurationId ? <p className="text-black/52"><Link href={`/lookbook/${variation.lookBookConfigurationId}`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">View Look Book</Link>{" / "}<Link href={`/lookbook/${variation.lookBookConfigurationId}/pdf?disposition=attachment`} target="_blank" rel="noreferrer" className="text-[9px] font-semibold uppercase tracking-[0.14em] underline underline-offset-4">PDF</Link></p> : null}
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
+        </>
+      ) : null}
       <span className="sr-only">Project {state.projectId} remains saved on this device with {completedDesigns.length} attached design packages.</span>
     </div>
   );
@@ -2398,14 +3152,20 @@ function ProjectReviewStep({
   ).filter(
     (corridor) => state.fundingCorridorDecisions[corridor.id] === "include",
   );
+  const isFirstNations = state.audience === "first-nations";
   const completedDesigns = summary.lines.flatMap(({ line, model }) =>
-    line.designVariations.flatMap((variation) =>
-      variation.status === "complete" ? [{ model, variation }] : [],
-    ),
+    model.designChapters.length && (!isFirstNations || model.family === "custom-home")
+      ? line.designVariations
+          .filter((variation) => variation.status === "complete")
+          .map((variation) => ({ model, variation }))
+      : [],
   );
   const workforceReadiness = readiness.find(
     (item) => item.id === "communityWorkforce",
   );
+  const workforceSelections = state.readiness.communityWorkforce === "no"
+    ? []
+    : getCommunityWorkforceCapacityLabels(state.refinement.communityWorkforceCapacity);
   const reviewContext = formatProjectReviewContext(state, catalog, corridors);
 
   function updateContact(
@@ -2443,24 +3203,31 @@ function ProjectReviewStep({
       const value = formData.get(name);
       return typeof value === "string" ? value.trim() : "";
     };
-    const submittedAt = new Date().toISOString();
-    const submissionState: PlannerState = {
-      ...state,
-      contact: {
-        firstName: readValue("firstName"),
-        lastName: readValue("lastName"),
-        email: readValue("email"),
-        phone: readValue("phone"),
-      },
-      authorizedRepresentative: {
-        name: readValue("authorizedRepresentativeName"),
-        title: readValue("authorizedRepresentativeTitle"),
-        councilAuthorizationStatus: (readValue("councilAuthorizationStatus") || "to-confirm") as PlannerState["authorizedRepresentative"]["councilAuthorizationStatus"],
-      },
-      submittedAt,
-    };
-
     try {
+      // Keep the same private submission ID when storage or notification needs a retry.
+      const submissionId = isFirstNations
+        ? state.submissionId || `planner-${crypto.randomUUID()}`
+        : state.submissionId;
+      const submittedAt = new Date().toISOString();
+      const submissionState: PlannerState = {
+        ...state,
+        submissionId,
+        contact: {
+          firstName: readValue("firstName"),
+          lastName: readValue("lastName"),
+          email: readValue("email"),
+          phone: readValue("phone"),
+        },
+        authorizedRepresentative: {
+          name: readValue("authorizedRepresentativeName"),
+          title: readValue("authorizedRepresentativeTitle"),
+          councilAuthorizationStatus: (readValue("councilAuthorizationStatus") || "to-confirm") as PlannerState["authorizedRepresentative"]["councilAuthorizationStatus"],
+        },
+        submittedAt,
+      };
+      if (isFirstNations && !state.submissionId) {
+        setState((current) => ({ ...current, submissionId }));
+      }
       const response = await fetch("/api/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -2486,11 +3253,29 @@ function ProjectReviewStep({
         }),
       });
       const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const failure = result && typeof result === "object" ? result : undefined;
+        const code = failure && "code" in failure ? failure.code : undefined;
+        if (code === "planner_preview_unavailable") {
+          setSubmissionError("Project submission is unavailable on this Preview. Your draft is saved in this browser. You can still download your Opportunity Report.");
+          return;
+        }
+        if (code === "planner_notification_pending") {
+          setSubmissionError("Your project was saved, but we couldn’t confirm the review notification. Retry from this draft to continue.");
+          return;
+        }
+        if (code === "invalid_planner_handoff" && failure && "error" in failure && typeof failure.error === "string") {
+          setSubmissionError(`${failure.error} Your Planner draft is saved in this browser.`);
+          return;
+        }
+        throw new Error("Project review delivery failed.");
+      }
       if (
-        !response.ok ||
         !isAcceptedProjectReviewResponse(result) ||
-        (state.audience === "first-nations" &&
-          result.designGroups?.length !== completedDesigns.length)
+        (isFirstNations &&
+          (result.projectStatus !== "submitted-for-review" ||
+            !result.submissionId ||
+            result.designGroups?.length !== completedDesigns.length))
       ) {
         throw new Error("Project review delivery failed.");
       }
@@ -2500,26 +3285,39 @@ function ProjectReviewStep({
           designGroup,
         ]),
       );
+      if (isFirstNations && completedDesigns.some(({ variation }) =>
+        !parseConfigurationId(savedDesignGroups.get(variation.id)?.configurationId)
+      )) {
+        throw new Error("Project review delivery failed.");
+      }
       setState((current) => ({
         ...current,
         contact: submissionState.contact,
         authorizedRepresentative: submissionState.authorizedRepresentative,
         portfolio: current.portfolio.map((line) => ({
           ...line,
-          designVariations: line.designVariations.map((variation) => ({
-            ...variation,
-            lookBookConfigurationId:
-              savedDesignGroups.get(variation.id)?.configurationId ??
-              variation.lookBookConfigurationId,
-          })),
+          designVariations: line.designVariations.map((variation) => {
+            const saved = savedDesignGroups.get(variation.id);
+            if (!saved) return variation;
+            return {
+              ...variation,
+              lookBookConfigurationId: saved.configurationId,
+              lookBookAccessToken: parseProjectLookBookAccess(saved.accessToken),
+            };
+          }),
         })),
         reviewStatus: "submitted",
         lifecycleStatus: "submitted-for-review",
-        louStatus: "project-review-requested",
+        louStatus: isFirstNations ? "project-review-requested" : current.louStatus,
         submissionId: result.submissionId ?? current.submissionId,
-        submittedAt,
+        submittedAt: result.submittedAt ?? submittedAt,
       }));
       setSubmitted(true);
+      trackAnalyticsEvent("project_review_submitted", {
+        audience: state.audience,
+        home_count: summary.totalHomes,
+        design_group_count: completedDesigns.length,
+      });
     } catch {
       setSubmissionError(
         "We couldn’t send this project review right now. Your Planner remains saved on this device; please try again shortly.",
@@ -2535,7 +3333,7 @@ function ProjectReviewStep({
       <StepHeader
         eyebrow={state.audience === "first-nations" ? "08 / Project review / LOU" : "09 / Project review"}
         title="Send your project to House Delivery."
-        intro={state.audience === "first-nations" ? "Submit the project for House Delivery review. House Delivery will review it before preparing any LOU or next-stage authorization." : "Submit the project for House Delivery review. Your saved project details and design records will be included."}
+        intro={isFirstNations ? "Send your housing portfolio, planning selections and completed Look Books for House Delivery review." : "Send a review request with your contact information and a summary of your portfolio and completed designs."}
       />
 
       <div className="mt-14 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -2564,6 +3362,11 @@ function ProjectReviewStep({
             {workforceReadiness?.detail ??
               "Community workforce and capacity interest not yet determined."}
           </p>
+          {workforceSelections.length ? (
+            <ul className="mt-3 list-disc space-y-1 pl-4 text-sm leading-6 text-black/62">
+              {workforceSelections.map((selection) => <li key={selection}>{selection}</li>)}
+            </ul>
+          ) : null}
           <p className="mt-4 text-[9px] font-semibold uppercase tracking-[0.16em] text-black/42">
             {workforceReadiness?.status ?? "Not Yet Determined"}
           </p>
@@ -2580,9 +3383,11 @@ function ProjectReviewStep({
                   <p className="font-medium">{model.name}</p>
                   <p className="text-right">{line.quantity * model.homesPerSelection} {line.quantity * model.homesPerSelection === 1 ? "home" : "homes"}<br /><span className="text-xs text-black/45">{plannerPhaseLabels[line.phase]}</span></p>
                 </div>
-                {line.designVariations.map((variation) => (
+                {isFirstNations && !model.designChapters.length ? (
+                  <p className="mt-3 text-xs leading-5 text-black/52">Planning selection · Look Book unavailable</p>
+                ) : line.designVariations.map((variation) => (
                   <div key={variation.id} className="mt-3 text-xs leading-5 text-black/52">
-                    <p>{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`} · Assigned to {variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} · {variation.status === "complete" ? `Complete${variation.lookBookReference ? ` / ${variation.lookBookReference}` : ""}` : "Design outstanding"}</p>
+                    <p>{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`} · Assigned to {variation.assignedQuantity} {variation.assignedQuantity === 1 ? "home" : "homes"} · {variation.status === "complete" ? `Complete${variation.lookBookReference ? ` / ${variation.lookBookReference}` : ""}` : isFirstNations ? "Planning selection · Look Book pending" : "Design outstanding"}</p>
                     {variation.culturalExteriorInterest ? <p className="mt-1 text-black/42">Cultural design direction: Indigenous Inspiration</p> : null}
                   </div>
                 ))}
@@ -2615,19 +3420,26 @@ function ProjectReviewStep({
 
       <div className="mt-14 border-y border-black/18 py-9 sm:py-12">
         {submitted ? (
-          <div role="status">
-            <div className="max-w-3xl">
+          <>
+            <div role="status" className="max-w-3xl">
             <p className="inline-flex items-center gap-3 text-[9px] font-semibold uppercase tracking-[0.18em] text-black/48"><Check aria-hidden="true" className="size-4" /> Project review received</p>
             <h3 className="mt-5 text-3xl font-medium tracking-[-0.045em] sm:text-5xl">Project received.</h3>
-            <p className="mt-5 text-sm leading-6 text-black/55">House Delivery received project {state.projectId} with Opportunity Report {state.opportunityReportReference} and {completedDesigns.length} completed {completedDesigns.length === 1 ? "design package" : "design packages"}. The next step is House Delivery review before an LOU is prepared. Submission is not an LOU, a paid-design authorization, a factory release or final pricing.</p>
+              <p className="mt-5 text-sm leading-6 text-black/55">
+                {isFirstNations
+                  ? `House Delivery received project ${state.projectId} with Opportunity Report ${state.opportunityReportReference} and ${completedDesigns.length} completed ${completedDesigns.length === 1 ? "Look Book" : "Look Books"}. House Delivery will review the portfolio, including any planning selections, before preparing an LOU.`
+                  : "House Delivery received your review request and portfolio summary. Your working portfolio, Opportunity Report and any completed Look Books are saved in this browser."}
+              </p>
             </div>
-            <SubmittedProjectJourney state={state} completedDesigns={completedDesigns} />
-          </div>
+            <CompletedPlannerLookBooks state={state} lines={summary.lines} />
+            {isFirstNations ? <SubmittedProjectJourney state={state} completedDesigns={completedDesigns} /> : null}
+          </>
         ) : (
           <form onSubmit={submitProjectReview} className="grid gap-x-6 gap-y-8 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/42">Project review contact</p>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-black/52">Add the contact for this review. The project record above—not a blank generic inquiry—will be sent with the request.</p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-black/52">{isFirstNations
+                ? "Add the contact for this review. Your project record and any completed Look Books will be sent with the request."
+                : "Add the contact for this review. House Delivery receives a summary of your selections. Look Book files stay in this browser, where you can save them as PDFs."}</p>
             </div>
             <label className="form-field"><span>First name</span><input name="firstName" autoComplete="given-name" required value={state.contact.firstName} onChange={(event) => updateContact("firstName", event.target.value)} /></label>
             <label className="form-field"><span>Last name</span><input name="lastName" autoComplete="family-name" required value={state.contact.lastName} onChange={(event) => updateContact("lastName", event.target.value)} /></label>
@@ -2651,7 +3463,9 @@ function ProjectReviewStep({
                 {submitting ? "Sending Project Review…" : "Submit Project Review"}<ArrowRight aria-hidden="true" className="size-4" />
               </button>
               {submissionError ? <p role="alert" className="mt-4 text-xs leading-5 text-black/60">{submissionError}</p> : null}
-              <p className="mt-4 text-[10px] leading-4 text-black/40">This request begins a non-binding project review toward the appropriate LOU / commitment pathway. It is not itself an LOU, quotation, funding decision, approval or commitment to deliver.</p>
+              <p className="mt-4 text-[10px] leading-4 text-black/40">{isFirstNations
+                ? "This request begins a non-binding project review. An LOU and any later authorizations are handled separately."
+                : "This request begins a non-binding review of your project with House Delivery."}</p>
             </div>
           </form>
         )}
@@ -2661,13 +3475,9 @@ function ProjectReviewStep({
         <button type="button" onClick={onViewReport} className="inline-flex min-h-12 items-center justify-between gap-7 border border-black/24 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em]">View Opportunity Report <ArrowLeft aria-hidden="true" className="size-4" /></button>
         <button type="button" onClick={onEditProject} className="inline-flex min-h-12 items-center justify-between gap-7 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/48 hover:text-black">View / Edit My Project <ArrowRight aria-hidden="true" className="size-4" /></button>
       </div>
-      <span className="sr-only">{completedDesigns.length} completed {completedDesigns.length === 1 ? "design group" : "design groups"} carried into project review.</span>
+      <span className="sr-only">{completedDesigns.length} completed {completedDesigns.length === 1 ? "design group" : "design groups"} summarized in project review.</span>
     </div>
   );
-}
-
-function ReportSection({ number, title, children }: { number: string; title: string; children: React.ReactNode }) {
-  return <section className="border-b border-black/16 py-10 print:break-inside-avoid"><div className="mb-7 grid gap-3 sm:grid-cols-[4rem_1fr]"><p className="font-mono text-[9px] text-black/35">{number}</p><h3 className="text-2xl font-medium tracking-[-0.04em]">{title}</h3></div>{children}</section>;
 }
 
 export function FirstNationsProjectPlanner({

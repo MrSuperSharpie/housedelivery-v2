@@ -6,9 +6,14 @@ import { FormEvent, useRef, useState } from "react";
 
 import { HeadlineReveal } from "@/components/headline-reveal";
 import type { HomeModel } from "@/data/models";
+import { trackAnalyticsEvent } from "@/lib/analytics";
+import { resolveInitialModelSlug } from "@/lib/model-inquiry";
 
 type ReservationFormProps = {
   models: readonly HomeModel[];
+  initialModel?: string;
+  designInterest?: string;
+  audienceLabel?: string;
 };
 
 type InquiryFormValues = {
@@ -28,16 +33,18 @@ function readFormValue(formData: FormData, name: keyof InquiryFormValues) {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function isAcceptedInquiryResponse(value: unknown): value is { accepted: true } {
+function isAcceptedInquiryResponse(value: unknown): value is { accepted: true; deliveryConfirmed: true } {
   return (
     typeof value === "object" &&
     value !== null &&
     "accepted" in value &&
-    value.accepted === true
+    value.accepted === true &&
+    "deliveryConfirmed" in value &&
+    value.deliveryConfirmed === true
   );
 }
 
-export function ReservationForm({ models }: ReservationFormProps) {
+export function ReservationForm({ models, initialModel, designInterest, audienceLabel }: ReservationFormProps) {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState("");
@@ -60,7 +67,11 @@ export function ReservationForm({ models }: ReservationFormProps) {
       model: readFormValue(formData, "model"),
       location: readFormValue(formData, "location"),
       timeline: readFormValue(formData, "timeline"),
-      notes: readFormValue(formData, "notes"),
+      notes: [
+        audienceLabel ? `Customer type: ${audienceLabel}` : "",
+        designInterest ? `Design of interest: ${designInterest}` : "",
+        readFormValue(formData, "notes"),
+      ].filter(Boolean).join("\n\n"),
       company: readFormValue(formData, "company"),
     };
 
@@ -81,6 +92,10 @@ export function ReservationForm({ models }: ReservationFormProps) {
       }
 
       setSubmitted(true);
+      trackAnalyticsEvent("quote_form_submitted", {
+        form_name: "project_review",
+        model_selected: Boolean(inquiry.model),
+      });
     } catch {
       setSubmissionError(
         "We couldn’t submit your project details right now. Please try again shortly.",
@@ -144,7 +159,8 @@ export function ReservationForm({ models }: ReservationFormProps) {
                   </h3>
                   <p className="mt-6 max-w-xl text-base leading-7 text-black/55">
                     Thank you for reaching out. We have received your project
-                    details and our team will follow up shortly.
+                    details. Our team will review them and contact you about
+                    the next step.
                   </p>
                 </div>
               </motion.div>
@@ -156,6 +172,8 @@ export function ReservationForm({ models }: ReservationFormProps) {
                 onSubmit={handleSubmit}
                 className="grid gap-x-6 gap-y-8 sm:grid-cols-2"
               >
+                {audienceLabel ? <p className="sm:col-span-2 text-sm leading-6 text-black/65">Planning as: <strong>{audienceLabel}</strong></p> : null}
+                {designInterest ? <p className="sm:col-span-2 text-sm leading-6 text-black/65">Design of interest: <strong>{designInterest}</strong></p> : null}
                 <label className="form-field">
                   <span>First name</span>
                   <input name="firstName" autoComplete="given-name" required />
@@ -178,8 +196,8 @@ export function ReservationForm({ models }: ReservationFormProps) {
                   <input type="tel" name="phone" autoComplete="tel" />
                 </label>
                 <label className="form-field sm:col-span-2">
-                  <span>Preferred model</span>
-                  <select name="model" defaultValue="">
+                  <span>{designInterest ? "Other custom home model (optional)" : "Preferred custom home model (optional)"}</span>
+                  <select name="model" defaultValue={resolveInitialModelSlug(initialModel, models)}>
                     <option value="">Still exploring</option>
                     {models.map((model) => (
                       <option key={model.slug} value={model.slug}>

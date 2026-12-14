@@ -9,6 +9,10 @@ import {
   catalogModels,
   type CatalogModel,
 } from "@/data/catalog";
+import {
+  cmhcCatalogueSourceNotice,
+  cmhcCatalogueTermsHref,
+} from "@/data/cmhc-catalogue";
 
 type CatalogueModelGridProps = {
   models: readonly CatalogModel[];
@@ -93,6 +97,12 @@ function CatalogueModelGrid({ models }: CatalogueModelGridProps) {
                 ? "Download CMHC Drawings · PDF"
                 : "Download PDF"}
             </a>
+            <Link
+              href={cmhcCatalogueTermsHref}
+              className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/52 transition-colors hover:text-white"
+            >
+              CMHC Terms &amp; Conditions
+            </Link>
           </div>
         </article>
       ))}
@@ -116,7 +126,7 @@ export function PreApprovedShowcase({
       <div className="mx-auto max-w-[1504px]">
         <div className="mb-12 grid gap-8 border-t border-white/10 pt-7 lg:grid-cols-[0.72fr_1.28fr] lg:items-end lg:gap-20">
           <div>
-            <p className="eyebrow">Pre-approved homes</p>
+            <p className="eyebrow">Pre-reviewed homes</p>
             <p className="mt-5 text-[10px] uppercase tracking-[0.2em] text-white/28">
               07 proven starting points
             </p>
@@ -150,7 +160,7 @@ export function PreApprovedShowcase({
             </div>
             <div className="border-t border-[#1f2833] p-7 sm:border-r sm:border-t-0 sm:p-9">
               <p className="text-4xl font-medium tracking-[-0.055em]">
-                750 <span className="text-lg text-white/34">sq ft</span>
+                1,010 <span className="text-lg text-white/34">sq ft</span>
               </p>
               <p className="mt-2 text-[9px] uppercase tracking-[0.18em] text-white/35">
                 BC ADU-02
@@ -187,6 +197,9 @@ export function PreApprovedShowcase({
               Official CMHC Housing Design Catalogue architectural drawings.
               Provided for planning and reference. Site-specific adaptation,
               professional review and local approvals are still required.
+            </p>
+            <p className="mt-3 max-w-4xl text-xs leading-5 text-white/34">
+              {cmhcCatalogueSourceNotice()}
             </p>
           </div>
         </div>

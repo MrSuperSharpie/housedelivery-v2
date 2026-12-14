@@ -11,7 +11,7 @@ test("Visual Guide configurators serve boards directly and use the full home tit
   assert.ok(definition);
 
   const markup = renderToStaticMarkup(
-    <HomeConfigurator definition={definition} />,
+    <HomeConfigurator definition={definition} inclusionTier="premium" />,
   );
 
   assert.match(

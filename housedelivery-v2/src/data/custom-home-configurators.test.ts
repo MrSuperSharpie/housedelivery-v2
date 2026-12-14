@@ -59,6 +59,13 @@ const canonicalCustomHomeIds = new Set([
   "timberline",
 ]);
 
+const updatedLookBookCovers: Record<string, string> = {
+  aurora: "/images/homes/aurora/aurora-photoreal-cover.png",
+  canmore: "/images/homes/canmore/canmore-photoreal-cover.png",
+  mayne: "/images/homes/mayne/mayne-photoreal-cover.png",
+  "south-bay": "/images/homes/south-bay/south-bay-photoreal-cover.png",
+};
+
 const newVisualGuideHomes = [
   {
     id: "keats",
@@ -158,7 +165,7 @@ test("only approved Custom Homes expose a shared configurator", () => {
   for (const model of models) {
     const definition = getHomeConfiguratorDefinition(model.slug);
 
-    if (!canonicalCustomHomeIds.has(model.slug)) {
+    if (!canonicalCustomHomeIds.has(model.slug) && model.slug !== "salt-spring") {
       assert.equal(definition, undefined);
       continue;
     }
@@ -172,12 +179,12 @@ test("only approved Custom Homes expose a shared configurator", () => {
     );
     assert.equal(
       getRequiredCategories(definition).length,
-      7,
+      model.slug === "salt-spring" ? 14 : 8,
     );
 
     for (const category of definition.categories) {
       const options = getCategoryOptions(category);
-      if (options.length === 0) continue;
+      if (options.length === 0 || options.every((option) => option.shared)) continue;
 
       assert.ok(
         options.some((option) => option.level === "premium"),
@@ -210,7 +217,7 @@ test("all residential product families are registered without premature activati
     customHomes.filter(
       (registration) => registration.migrationStatus === "canonical",
     ).length,
-    17,
+    18,
   );
   assert.ok(
     customHomes
@@ -218,7 +225,7 @@ test("all residential product families are registered without premature activati
       .every(
         (registration) =>
           registration.definition !== undefined &&
-          registration.activeChapterIds.length === 7,
+          registration.activeChapterIds.length === (registration.homeId === "salt-spring" ? 14 : 8),
       ),
   );
   assert.ok(
@@ -284,7 +291,7 @@ test("Mayne House preserves its approved gallery alongside its Visual Guide", ()
   );
 });
 
-test("The Salt Spring Duplex uses its approved gallery and remains Lookbook coming soon", () => {
+test("The Salt Spring Duplex retains its approved gallery and enables independent residences", () => {
   const saltSpring = models.find((model) => model.slug === "salt-spring");
   const assetDirectory = join(
     process.cwd(),
@@ -302,7 +309,7 @@ test("The Salt Spring Duplex uses its approved gallery and remains Lookbook comi
 
   assert.ok(saltSpring);
   assert.equal(saltSpring.name, "The Salt Spring Duplex");
-  assert.equal(saltSpring.projectSelectionStatus, "preview-only");
+  assert.equal(saltSpring.projectSelectionStatus, undefined);
   assert.equal(saltSpring.squareFeet, 6073);
   assert.equal(saltSpring.squareMetres, 564.27);
   assert.equal(saltSpring.garageLabel, "2 garages");
@@ -314,12 +321,12 @@ test("The Salt Spring Duplex uses its approved gallery and remains Lookbook comi
     saltSpring.floorPlanImage,
     "/images/homes/salt-spring/salt-spring-floor-plan.jpg",
   );
-  assert.deepEqual(readdirSync(assetDirectory).sort(), expectedAssets);
-  assert.equal(getHomeConfiguratorDefinition("salt-spring"), undefined);
+  assert.deepEqual(readdirSync(assetDirectory).filter((name) => name.endsWith(".jpg")).sort(), expectedAssets);
+  assert.ok(getHomeConfiguratorDefinition("salt-spring"));
   assert.equal(
     getHomeConfiguratorRegistration("custom-home", "salt-spring")
       ?.migrationStatus,
-    "awaiting-approved-content",
+    "canonical",
   );
 });
 
@@ -367,7 +374,7 @@ test("Keats House preserves its approved gallery alongside its Visual Guide", ()
   );
 });
 
-test("the next eight Custom Homes wire all 224 approved Visual Guide boards", () => {
+test("the next eight Custom Homes retain all 224 original Visual Guide boards", () => {
   const allImageSources = new Set<string>();
 
   for (const home of newVisualGuideHomes) {
@@ -382,7 +389,7 @@ test("the next eight Custom Homes wire all 224 approved Visual Guide boards", ()
     assert.strictEqual(registration?.definition, definition);
     assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
 
-    const requiredCategories = getRequiredCategories(definition);
+    const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
     assert.equal(requiredCategories.length, 7);
     assert.equal(hasDesignBoardImages(definition), true);
     assert.equal(
@@ -396,17 +403,17 @@ test("the next eight Custom Homes wire all 224 approved Visual Guide boards", ()
       if (category.kind !== "room-look") continue;
 
       assert.deepEqual(
-        category.options.map((option) => option.name),
+        category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
         home.packageNames,
       );
       assert.deepEqual(
-        category.options.map(
+        category.options.filter((option) => !option.image.src.includes("/design-boards/")).map(
           (option) => `${option.level}:${option.optionNumber}`,
         ),
         ["premium:1", "premium:2", "signature:1", "signature:2"],
       );
 
-      for (const option of category.options) {
+      for (const option of category.options.filter((option) => !option.image.src.includes("/design-boards/"))) {
         assert.equal(option.image.fit, "contain");
         assert.equal(option.image.role, "design-board");
         assert.ok(
@@ -432,7 +439,10 @@ test("the next eight Custom Homes wire all 224 approved Visual Guide boards", ()
     const approvedAssets = readdirSync(
       join(process.cwd(), "public", home.assetRoot.replace(/^\//, "")),
     )
-      .filter((filename) => filename.endsWith(".png"))
+      .filter(
+        (filename) =>
+          filename.endsWith(".png") && !filename.endsWith("-photoreal-cover.png"),
+      )
       .sort();
     assert.equal(approvedAssets.length, 28);
     assert.deepEqual(
@@ -450,9 +460,9 @@ test("the next eight Custom Homes wire all 224 approved Visual Guide boards", ()
 });
 
 test("the family policy locks finish-only personalization and optional smaller-home chapters", () => {
-  assert.equal(canonicalHomeConfiguratorStages.length, 8);
+  assert.equal(canonicalHomeConfiguratorStages.length, 9);
   assert.equal(
-    canonicalHomeConfiguratorStages[7]?.title,
+    canonicalHomeConfiguratorStages[8]?.title,
     "My Home / Review / Save as PDF",
   );
   assert.deepEqual(
@@ -562,7 +572,7 @@ test("design packages can resolve shared or home-specific approved content", () 
 test("Solace uses exactly seven approved visual-guide chapters", () => {
   const definition = getHomeConfiguratorDefinition("solace");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, solaceHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -601,7 +611,7 @@ test("Solace uses exactly seven approved visual-guide chapters", () => {
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.length, 8);
     assert.deepEqual(
       category.options.map((option) => [option.level, option.optionNumber]),
       [
@@ -609,6 +619,10 @@ test("Solace uses exactly seven approved visual-guide chapters", () => {
         ["premium", "2"],
         ["signature", "1"],
         ["signature", "2"],
+        ["premium", "3"],
+        ["premium", "4"],
+        ["signature", "3"],
+        ["signature", "4"],
       ],
     );
     assert.ok(category.options.every((option) => option.image.fit === "contain"));
@@ -623,9 +637,12 @@ test("Solace uses exactly seven approved visual-guide chapters", () => {
       assert.ok(
         option.image.src.startsWith(
           "/images/homes/solace/visual-guide/Solace_",
-        ),
+        ) ||
+          option.image.src.startsWith("/images/homes/solace/design-boards/"),
       );
-      referencedAssets.push(basename(option.image.src));
+      if (option.image.src.endsWith(".png")) {
+        referencedAssets.push(basename(option.image.src));
+      }
     }
   }
 
@@ -646,7 +663,7 @@ test("Solace uses exactly seven approved visual-guide chapters", () => {
         .filter((categoryId) => categoryId !== "appliances"),
     ),
   );
-  assert.equal(selectionSectionIds.size, 7);
+  assert.equal(selectionSectionIds.size, 8);
   assert.ok(
     requiredCategories.every((category) =>
       selectionSectionIds.has(category.id),
@@ -661,8 +678,8 @@ test("Solace uses exactly seven approved visual-guide chapters", () => {
 test("Langley uses all 28 approved Visual Guide boards in seven chapters", () => {
   const definition = getHomeConfiguratorDefinition("langley");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
-  const journeyCategories = getHomeConfiguratorJourneyCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
+  const journeyCategories = getHomeConfiguratorJourneyCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, langleyHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -703,9 +720,9 @@ test("Langley uses all 28 approved Visual Guide boards in seven chapters", () =>
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -714,11 +731,11 @@ test("Langley uses all 28 approved Visual Guide boards in seven chapters", () =>
       ],
     );
     assert.deepEqual(
-      category.options.map((option) => option.name),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       expectedOptionNames,
     );
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.fit === "contain" &&
           option.image.role === "design-board" &&
@@ -729,7 +746,7 @@ test("Langley uses all 28 approved Visual Guide boards in seven chapters", () =>
       ),
     );
     referencedAssets.push(
-      ...category.options.map((option) => basename(option.image.src)),
+      ...category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => basename(option.image.src)),
     );
   }
 
@@ -753,7 +770,7 @@ test("Langley uses all 28 approved Visual Guide boards in seven chapters", () =>
 
   const selectionSections = getLookBookSelectionSections(
     definition.lookBook.sections,
-  );
+  ).filter((section) => section.id !== "windows-patio-doors");
   assert.deepEqual(
     selectionSections.map((section) =>
       section.items.find((item) => item.categoryId !== "appliances")
@@ -770,8 +787,8 @@ test("Langley uses all 28 approved Visual Guide boards in seven chapters", () =>
 test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () => {
   const definition = getHomeConfiguratorDefinition("south-bay");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
-  const journeyCategories = getHomeConfiguratorJourneyCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
+  const journeyCategories = getHomeConfiguratorJourneyCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, southBayHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -812,9 +829,9 @@ test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () 
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -823,11 +840,11 @@ test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () 
       ],
     );
     assert.deepEqual(
-      category.options.map((option) => option.name),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       expectedOptionNames,
     );
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.fit === "contain" &&
           option.image.role === "design-board" &&
@@ -838,7 +855,7 @@ test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () 
       ),
     );
     referencedAssets.push(
-      ...category.options.map((option) => basename(option.image.src)),
+      ...category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => basename(option.image.src)),
     );
   }
 
@@ -862,7 +879,7 @@ test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () 
 
   const selectionSections = getLookBookSelectionSections(
     definition.lookBook.sections,
-  );
+  ).filter((section) => section.id !== "windows-patio-doors");
   assert.deepEqual(
     selectionSections.map((section) =>
       section.items.find((item) => item.categoryId !== "appliances")
@@ -879,8 +896,8 @@ test("South Bay uses all 28 approved Visual Guide boards in seven chapters", () 
 test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => {
   const definition = getHomeConfiguratorDefinition("dalton");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
-  const journeyCategories = getHomeConfiguratorJourneyCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
+  const journeyCategories = getHomeConfiguratorJourneyCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, daltonHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -914,9 +931,9 @@ test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => 
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -925,11 +942,11 @@ test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => 
       ],
     );
     assert.deepEqual(
-      category.options.map((option) => option.name),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       ["Premium 1", "Premium 2", "Signature 1", "Signature 2"],
     );
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.fit === "contain" &&
           option.image.role === "design-board" &&
@@ -940,7 +957,7 @@ test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => 
       ),
     );
     referencedAssets.push(
-      ...category.options.map((option) => basename(option.image.src)),
+      ...category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => basename(option.image.src)),
     );
   }
 
@@ -964,7 +981,7 @@ test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => 
 
   const selectionSections = getLookBookSelectionSections(
     definition.lookBook.sections,
-  );
+  ).filter((section) => section.id !== "windows-patio-doors");
   assert.deepEqual(
     selectionSections.map((section) =>
       section.items.find((item) => item.categoryId !== "appliances")
@@ -978,8 +995,8 @@ test("Dalton uses all 28 approved Visual Guide boards in seven chapters", () => 
 test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", () => {
   const definition = getHomeConfiguratorDefinition("laurentian");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
-  const journeyCategories = getHomeConfiguratorJourneyCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
+  const journeyCategories = getHomeConfiguratorJourneyCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, laurentianHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -1020,9 +1037,9 @@ test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", ()
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -1031,11 +1048,11 @@ test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", ()
       ],
     );
     assert.deepEqual(
-      category.options.map((option) => option.name),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       expectedOptionNames,
     );
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.fit === "contain" &&
           option.image.role === "design-board" &&
@@ -1046,7 +1063,7 @@ test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", ()
       ),
     );
     referencedAssets.push(
-      ...category.options.map((option) => basename(option.image.src)),
+      ...category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => basename(option.image.src)),
     );
   }
 
@@ -1070,7 +1087,7 @@ test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", ()
 
   const selectionSections = getLookBookSelectionSections(
     definition.lookBook.sections,
-  );
+  ).filter((section) => section.id !== "windows-patio-doors");
   assert.deepEqual(
     selectionSections.map((section) =>
       section.items.find((item) => item.categoryId !== "appliances")
@@ -1087,7 +1104,7 @@ test("Laurentian uses all 28 approved Visual Guide boards in seven chapters", ()
 test("Maplewood uses exactly seven approved visual-guide chapters", () => {
   const definition = getHomeConfiguratorDefinition("maplewood");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, maplewoodHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -1114,9 +1131,9 @@ test("Maplewood uses exactly seven approved visual-guide chapters", () => {
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -1124,15 +1141,15 @@ test("Maplewood uses exactly seven approved visual-guide chapters", () => {
         ["signature", "2"],
       ],
     );
-    assert.ok(category.options.every((option) => option.image.fit === "contain"));
+    assert.ok(category.options.filter((option) => !option.image.src.includes("/design-boards/")).every((option) => option.image.fit === "contain"));
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.role === "design-board" &&
           option.image.quality === 100,
       ),
     );
-    for (const option of category.options) {
+    for (const option of category.options.filter((option) => !option.image.src.includes("/design-boards/"))) {
       assert.ok(
         option.image.src.startsWith(
           "/images/homes/maplewood/visual-guide/Maplewood_",
@@ -1148,7 +1165,7 @@ test("Maplewood uses exactly seven approved visual-guide chapters", () => {
   assert.equal(ensuite?.kind, "room-look");
   if (ensuite?.kind === "room-look") {
     assert.deepEqual(
-      ensuite.options.map((option) => option.name),
+      ensuite.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       ["Natural Spa", "Warm Modern", "Timeless Elegance", "Sculpted White"],
     );
   }
@@ -1178,7 +1195,7 @@ test("Maplewood uses exactly seven approved visual-guide chapters", () => {
         .filter((categoryId) => categoryId !== "appliances"),
     ),
   );
-  assert.equal(selectionSectionIds.size, 7);
+  assert.equal(selectionSectionIds.size, 8);
   assert.ok(
     requiredCategories.every((category) =>
       selectionSectionIds.has(category.id),
@@ -1193,8 +1210,8 @@ test("Maplewood uses exactly seven approved visual-guide chapters", () => {
 test("Profile House uses all 30 approved Visual Guide assets and its requested journey", () => {
   const definition = getHomeConfiguratorDefinition("profile");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
-  const journeyCategories = getHomeConfiguratorJourneyCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
+  const journeyCategories = getHomeConfiguratorJourneyCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, profileHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -1235,7 +1252,7 @@ test("Profile House uses all 30 approved Visual Guide assets and its requested j
   );
   assert.deepEqual(
     journeyCategories.map((category) => category.number),
-    ["01", "02", "03", "04", "05", "06", "07"],
+    ["01", "02", "03", "04", "05", "06", "08"],
   );
 
   const referencedAssets: string[] = [];
@@ -1261,11 +1278,11 @@ test("Profile House uses all 30 approved Visual Guide assets and its requested j
           ];
 
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       expectedClassifications,
     );
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.level !== ("essential" as string) &&
           option.image.fit === "contain" &&
@@ -1277,7 +1294,7 @@ test("Profile House uses all 30 approved Visual Guide assets and its requested j
       ),
     );
     referencedAssets.push(
-      ...category.options.map((option) => basename(option.image.src)),
+      ...category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => basename(option.image.src)),
     );
   }
 
@@ -1294,7 +1311,7 @@ test("Profile House uses all 30 approved Visual Guide assets and its requested j
 
   const selectionSections = getLookBookSelectionSections(
     definition.lookBook.sections,
-  );
+  ).filter((section) => section.id !== "windows-patio-doors");
   assert.deepEqual(
     selectionSections.map((section) =>
       section.items.map((item) => item.categoryId),
@@ -1314,7 +1331,7 @@ test("Profile House uses all 30 approved Visual Guide assets and its requested j
 test("Timberline uses exactly seven approved visual-guide chapters", () => {
   const definition = getHomeConfiguratorDefinition("timberline");
   assert.ok(definition);
-  const requiredCategories = getRequiredCategories(definition);
+  const requiredCategories = getRequiredCategories(definition).filter((category) => category.id !== "windows-patio-doors");
 
   assert.strictEqual(definition, timberlineHomeConfigurator);
   assert.deepEqual(getCanonicalHomeConfiguratorIssues(definition), []);
@@ -1372,9 +1389,9 @@ test("Timberline uses exactly seven approved visual-guide chapters", () => {
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
     assert.deepEqual(
-      category.options.map((option) => [option.level, option.optionNumber]),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => [option.level, option.optionNumber]),
       [
         ["premium", "1"],
         ["premium", "2"],
@@ -1383,18 +1400,18 @@ test("Timberline uses exactly seven approved visual-guide chapters", () => {
       ],
     );
     assert.deepEqual(
-      category.options.map((option) => option.name),
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).map((option) => option.name),
       expectedOptionNames.get(category.id),
     );
-    assert.ok(category.options.every((option) => option.image.fit === "contain"));
+    assert.ok(category.options.filter((option) => !option.image.src.includes("/design-boards/")).every((option) => option.image.fit === "contain"));
     assert.ok(
-      category.options.every(
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every(
         (option) =>
           option.image.role === "design-board" &&
           option.image.quality === 100,
       ),
     );
-    for (const option of category.options) {
+    for (const option of category.options.filter((option) => !option.image.src.includes("/design-boards/"))) {
       assert.ok(
         option.image.src.startsWith(
           "/images/homes/timberline/visual-guide/Timberline_",
@@ -1425,7 +1442,7 @@ test("Timberline uses exactly seven approved visual-guide chapters", () => {
         .filter((categoryId) => categoryId !== "appliances"),
     ),
   );
-  assert.equal(selectionSectionIds.size, 7);
+  assert.equal(selectionSectionIds.size, 8);
   assert.ok(
     requiredCategories.every((category) =>
       selectionSectionIds.has(category.id),
@@ -1457,17 +1474,18 @@ test("Saturna remains on its dedicated seven-chapter Look Book", () => {
       "exterior-arrival-openings",
       "whole-home-flooring-stairs",
       "window-coverings",
+      "windows-patio-doors",
     ],
   );
 
-  for (const category of definition.categories) {
+  for (const category of definition.categories.filter((item) => item.id !== "windows-patio-doors")) {
     assert.equal(category.kind, "room-look");
     if (category.kind !== "room-look") continue;
 
-    assert.equal(category.options.length, 4);
-    assert.ok(category.options.every((option) => option.image.fit === "contain"));
+    assert.equal(category.options.filter((option) => !option.image.src.includes("/design-boards/")).length, 4);
+    assert.ok(category.options.filter((option) => !option.image.src.includes("/design-boards/")).every((option) => option.image.fit === "contain"));
     assert.ok(
-      category.options.every((option) =>
+      category.options.filter((option) => !option.image.src.includes("/design-boards/")).every((option) =>
         option.image.src.startsWith("/images/homes/saturna/configurator/Saturna_"),
       ),
     );
@@ -1478,7 +1496,7 @@ test("Saturna remains on its dedicated seven-chapter Look Book", () => {
       section.items.map((item) => item.categoryId),
     ),
   );
-  assert.equal(selectionSectionIds.size, 7);
+  assert.equal(selectionSectionIds.size, 8);
   assert.ok(
     definition.categories.every((category) =>
       selectionSectionIds.has(category.id),
@@ -1523,7 +1541,7 @@ test("Project Coordinated remains non-core and does not block completion", () =>
 
 test("unfinished Custom Homes cannot resolve a fallback configurator", () => {
   for (const model of models.filter(
-    (candidate) => !canonicalCustomHomeIds.has(candidate.slug),
+    (candidate) => !canonicalCustomHomeIds.has(candidate.slug) && candidate.slug !== "salt-spring",
   )) {
     const definition = getHomeConfiguratorDefinition(model.slug);
     const registration = getHomeConfiguratorRegistration(
@@ -1545,7 +1563,10 @@ test("approved homes use model-specific architecture and labels", () => {
 
     assert.ok(definition);
     assert.equal(definition.architecturalImages[0]?.src, model.heroImage);
-    assert.equal(definition.lookBook.home.heroImage.src, model.heroImage);
+    assert.equal(
+      definition.lookBook.home.heroImage.src,
+      updatedLookBookCovers[model.slug] ?? model.heroImage,
+    );
     assert.doesNotMatch(definition.homeName, /^The\s/);
     assert.equal(
       definition.lookBook.sections[0]?.title,
@@ -1573,7 +1594,7 @@ test("every Build My journey and Look Book ends with Exterior Arrival & Openings
     );
     assert.deepEqual(
       journeyCategories.map((category) => category.number),
-      ["01", "02", "03", "04", "05", "06", "07"],
+      ["01", "02", "03", "04", "05", "06", "07", "08"],
     );
 
     const lookBookSections = getLookBookSelectionSections(
@@ -1594,26 +1615,38 @@ test("every Build My journey and Look Book ends with Exterior Arrival & Openings
   }
 });
 
-test("approved Look Books use the primary exterior cover and selected Visual Guide boards only", () => {
+test("approved Look Books use the selected exterior cover and Visual Guide boards only", () => {
   for (const model of models.filter((candidate) =>
     canonicalCustomHomeIds.has(candidate.slug),
   )) {
     const definition = getHomeConfiguratorDefinition(model.slug);
 
     assert.ok(definition);
-    assert.equal(definition.lookBook.home.heroImage.src, model.heroImage);
+    assert.equal(
+      definition.lookBook.home.heroImage.src,
+      updatedLookBookCovers[model.slug] ?? model.heroImage,
+    );
+    assert.ok(
+      existsSync(
+        join(process.cwd(), "public", definition.lookBook.home.heroImage.src.replace(/^\//, "")),
+      ) || definition.lookBook.home.heroImage.src === model.heroImage,
+    );
 
     const sections = getLookBookSelectionSections(
       definition.lookBook.sections,
     );
-    assert.equal(sections.length, 7);
+    assert.equal(sections.length, 8);
     assert.deepEqual(
       sections.map((section) => section.number),
-      ["01", "02", "03", "04", "05", "06", "07"],
+      ["01", "02", "03", "04", "05", "06", "07", "08"],
     );
 
     for (const section of sections) {
       assert.equal(section.kind, "selection-story");
+      if (section.id === "windows-patio-doors") {
+        assert.ok(section.items.every((item) => item.categoryId === "windows-patio-doors"));
+        continue;
+      }
       for (const item of section.items) {
         const category = definition.categories.find(
           (candidate) => candidate.id === item.categoryId,

@@ -8,6 +8,8 @@ import {
   type Page,
 } from "playwright-core";
 
+import { getPrintImageUrl } from "./print-images";
+
 const LOCAL_CHROME_PATH =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const TRUSTED_OIDC_HEADER = "x-vercel-trusted-oidc-idp-token";
@@ -21,23 +23,8 @@ const FORWARDED_PREVIEW_HEADERS = [
 
 type RequestBrowserOptions = {
   imageMaxWidth?: number;
+  document?: { url: string; headers: Record<string, string> };
 };
-
-function getPrintImageUrl(url: URL, maxWidth?: number) {
-  if (
-    !maxWidth ||
-    !url.pathname.startsWith("/images/") ||
-    url.pathname.endsWith(".svg")
-  ) {
-    return url;
-  }
-
-  const optimizedUrl = new URL("/_next/image", url.origin);
-  optimizedUrl.searchParams.set("url", `${url.pathname}${url.search}`);
-  optimizedUrl.searchParams.set("w", String(maxWidth));
-  optimizedUrl.searchParams.set("q", "95");
-  return optimizedUrl;
-}
 
 function parseRequestCookies(cookieHeader: string | null, origin: string) {
   if (!cookieHeader) return [];
@@ -120,6 +107,9 @@ export async function createRequestAuthenticatedPage(
           : null);
       if (trustedOidcToken) {
         requestHeaders[TRUSTED_OIDC_HEADER] = trustedOidcToken;
+      }
+      if (options.document?.url === routeUrl.href && route.request().isNavigationRequest()) {
+        Object.assign(requestHeaders, options.document.headers);
       }
       const printUrl = getPrintImageUrl(routeUrl, options.imageMaxWidth);
       await route.continue({

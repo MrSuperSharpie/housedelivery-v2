@@ -29,7 +29,15 @@ import {
   trackLookBookEvent,
 } from "@/lib/lookbook/analytics";
 import { getFirstTouchAttribution } from "@/lib/lookbook/attribution";
+import { billOfMaterialsCopy, walkthroughQualification } from "@/data/project-next-steps";
+import { lookBookContactRequestText, lookBookPrivacyText } from "@/lib/lookbook/consent";
 import type { LookBookAttribution } from "@/lib/lookbook/types";
+import { waitForPrintImages } from "@/lib/pdf/print-images";
+
+type LookBookPrintControls = {
+  download: () => void;
+  preparing: boolean;
+};
 
 type LookBookCompletionActionsProps = {
   definition: HomeConfiguratorDefinition;
@@ -37,11 +45,15 @@ type LookBookCompletionActionsProps = {
   initialConfigurationId?: string;
   initialHasContact?: boolean;
   savedView?: boolean;
+  firstNationsBook?: boolean;
+  firstNationsReturnHref?: string;
   enabled?: boolean;
   initialCustomer?: LookBookCustomer;
   children: (
     personalizedHomeTitle: string,
+    print: LookBookPrintControls,
     customer?: LookBookCustomer,
+    requestProjectReview?: () => void,
   ) => ReactNode;
 };
 
@@ -52,6 +64,8 @@ type SubmissionResult = {
   leadState: "known_engaged" | "qualified_inquiry";
   followUpRequested: boolean;
   emailSent?: boolean;
+  followUpNotified?: boolean;
+  deliveryRetryAvailable?: boolean;
 };
 
 function formValue(formData: FormData, name: string) {
@@ -66,6 +80,7 @@ function isSubmissionResult(value: unknown): value is SubmissionResult {
     !Array.isArray(value) &&
     "accepted" in value &&
     (value as { accepted?: unknown }).accepted === true &&
+    "saved" in value && (value as { saved?: unknown }).saved === true &&
     "configurationId" in value &&
     typeof (value as { configurationId?: unknown }).configurationId === "string"
   );
@@ -87,6 +102,8 @@ export function LookBookCompletionActions({
   initialConfigurationId,
   initialHasContact = false,
   savedView = false,
+  firstNationsBook = false,
+  firstNationsReturnHref,
   enabled = true,
   initialCustomer,
   children,
@@ -102,6 +119,9 @@ export function LookBookCompletionActions({
   const [error, setError] = useState("");
   const [savedEmail, setSavedEmail] = useState("");
   const [emailDeliveryPending, setEmailDeliveryPending] = useState(false);
+  const [followUpNotificationPending, setFollowUpNotificationPending] = useState(false);
+  const [deliveryRetryAvailable, setDeliveryRetryAvailable] = useState(true);
+  const retryPayloadRef = useRef<Record<string, unknown> | null>(null);
   const [propertySubmitted, setPropertySubmitted] = useState(false);
   const [configurationSaved, setConfigurationSaved] = useState(
     Boolean(initialConfigurationId),
@@ -111,6 +131,8 @@ export function LookBookCompletionActions({
     getFirstTouchAttribution(),
   );
   const submittedRef = useRef(false);
+  const printInProgress = useRef(false);
+  const [printStatus, setPrintStatus] = useState<"idle" | "preparing" | "error">("idle");
   const eventBase = {
     home_slug: definition.homeId,
     home_name: definition.homeName,
@@ -122,16 +144,52 @@ export function LookBookCompletionActions({
     if (!savedView) return;
     trackLookBookEvent("lookbook_reopened", eventBase);
     const parameters = new URLSearchParams(window.location.search);
-    if (parameters.get("download") === "1") {
-      window.setTimeout(() => window.print(), 400);
-    }
+    const reviewFrame = !firstNationsBook && parameters.get("projectReview") === "1"
+      ? requestAnimationFrame(() => setActiveForm("property"))
+      : undefined;
+    const printFrame = parameters.get("download") === "1"
+      ? requestAnimationFrame(() => void downloadLookBook())
+      : undefined;
+    return () => {
+      if (reviewFrame !== undefined) cancelAnimationFrame(reviewFrame);
+      if (printFrame !== undefined) cancelAnimationFrame(printFrame);
+    };
     // The saved-view event should only fire once per mounted page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedView]);
 
-  function downloadLookBook() {
-    trackLookBookEvent("lookbook_downloaded", eventBase);
-    window.print();
+  useEffect(() => {
+    if (!activeForm) return;
+    const frame = requestAnimationFrame(() => {
+      const form = document.getElementById(`lookbook-${activeForm}-form`);
+      form?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      document.getElementById(`lookbook-${activeForm}-heading`)?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeForm]);
+
+  async function downloadLookBook() {
+    if (printInProgress.current) return;
+    const book = document.getElementById("home-look-book");
+    if (!book) return;
+
+    printInProgress.current = true;
+    setPrintStatus("preparing");
+    try {
+      await waitForPrintImages("#home-look-book [data-look-book-print-page] img", printStatus === "error");
+      if (Array.from(document.fonts).some((font) => font.status === "error")) {
+        throw new Error("lookbook_fonts_incomplete");
+      }
+      if (book.isConnected) {
+        if (enabled) trackLookBookEvent("lookbook_downloaded", eventBase);
+        window.print();
+      }
+      setPrintStatus("idle");
+    } catch {
+      setPrintStatus("error");
+    } finally {
+      printInProgress.current = false;
+    }
   }
 
   function openEmailForm() {
@@ -151,7 +209,7 @@ export function LookBookCompletionActions({
       window.requestAnimationFrame(() => {
         document.getElementById(formId)?.scrollIntoView({
           behavior: "smooth",
-          block: "center",
+          block: "start",
         });
       });
     });
@@ -205,7 +263,7 @@ export function LookBookCompletionActions({
     }
 
     try {
-      const result = await submitPayload({
+      const payload = {
         intent: "email",
         configurationId: submissionConfigurationId,
         homeSlug: definition.homeId,
@@ -218,13 +276,18 @@ export function LookBookCompletionActions({
         followUpRequested,
         attribution,
         company: formValue(formData, "company"),
-      });
+      };
+      retryPayloadRef.current = payload;
+      const result = await submitPayload(payload);
+      retryPayloadRef.current = { ...payload, configurationId: result.configurationId };
       setConfigurationId(result.configurationId);
       setConfigurationSaved(true);
       setHasSavedContact(true);
       setSavedCustomer({ firstName });
       setSavedEmail(email);
-      setEmailDeliveryPending(result.emailSent === false);
+      setEmailDeliveryPending(result.emailSent !== true);
+      setFollowUpNotificationPending(followUpRequested && result.followUpNotified !== true);
+      setDeliveryRetryAvailable(result.deliveryRetryAvailable !== false);
       setActiveForm(null);
       trackLookBookEvent("lookbook_email_submitted", eventBase);
       if (followUpRequested) {
@@ -240,6 +303,18 @@ export function LookBookCompletionActions({
       submittedRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  async function retryDelivery() {
+    if (submittedRef.current || !retryPayloadRef.current) return;
+    submittedRef.current = true; setSubmitting(true); setError("");
+    try {
+      const result = await submitPayload(retryPayloadRef.current);
+      setEmailDeliveryPending(result.emailSent !== true);
+      setFollowUpNotificationPending(result.followUpRequested && result.followUpNotified !== true);
+      setDeliveryRetryAvailable(result.deliveryRetryAvailable !== false);
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Please retry delivery shortly."); }
+    finally { submittedRef.current = false; setSubmitting(false); }
   }
 
   async function submitProperty(event: FormEvent<HTMLFormElement>) {
@@ -291,6 +366,7 @@ export function LookBookCompletionActions({
       setConfigurationSaved(true);
       setHasSavedContact(true);
       if (firstName) setSavedCustomer({ firstName });
+      setFollowUpNotificationPending(result.followUpNotified !== true);
       setPropertySubmitted(true);
       setActiveForm(null);
       trackLookBookEvent("property_check_submitted", eventBase);
@@ -316,7 +392,34 @@ export function LookBookCompletionActions({
     savedCustomer,
   );
 
-  if (!enabled) return <>{children(personalizedHomeTitle, savedCustomer)}</>;
+  const displayTitle = firstNationsBook
+    ? configuration.lookBookPersonalization?.projectDesignName ?? definition.residenceLabel
+    : personalizedHomeTitle;
+  const print = { download: downloadLookBook, preparing: printStatus === "preparing" };
+  const printFeedback = printStatus !== "idle" ? (
+    <div className="look-book-screen-control fixed inset-x-5 bottom-5 z-50 ml-auto max-w-md border border-white/24 bg-[#111216] px-5 py-4 text-white shadow-xl">
+      {print.preparing ? (
+        <p role="status" className="text-sm">Preparing your PDF…</p>
+      ) : (
+        <>
+          <p role="alert" className="text-sm leading-6">
+            Some Look Book images or fonts couldn’t load. Try again to prepare the complete PDF.
+          </p>
+          <button
+            type="button"
+            onClick={print.download}
+            className="mt-2 min-h-11 border-b border-white/45 text-xs font-semibold uppercase tracking-wider hover:border-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            Retry PDF download
+          </button>
+        </>
+      )}
+    </div>
+  ) : null;
+
+  if (!enabled) {
+    return <>{children(personalizedHomeTitle, print, savedCustomer)}{printFeedback}</>;
+  }
 
   return (
     <>
@@ -329,11 +432,12 @@ export function LookBookCompletionActions({
             Configuration complete
           </p>
           <h3 className="mt-5 max-w-4xl text-[clamp(2.5rem,5.5vw,5.75rem)] font-medium leading-[0.9] tracking-[-0.065em] text-white">
-            {personalizedHomeTitle} is ready.
+            {firstNationsBook ? "Your Project Look Book is ready." : `${personalizedHomeTitle} is ready.`}
           </h3>
           <p className="mt-6 max-w-2xl text-sm leading-7 text-white/64">
-            Your selections have been brought together into your personalized House
-            Delivery Look Book.
+            {firstNationsBook
+              ? `This Look Book records the design selections for ${displayTitle}.`
+              : "Your selections have been brought together into your personalized House Delivery Look Book."}
           </p>
 
           {propertySubmitted ? (
@@ -342,9 +446,7 @@ export function LookBookCompletionActions({
                 <Check className="size-4" aria-hidden="true" /> Request received
               </p>
               <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66">
-                House Delivery has your {definition.residenceLabel} selections and
-                property information. We’ll review the project details and follow
-                up regarding next steps.
+                Your {definition.residenceLabel} selections and property information are saved. {followUpNotificationPending ? "Your contact request is recorded, but the team notification is delayed." : "Your contact request has been sent to the House Delivery team for review."}
               </p>
             </div>
           ) : savedEmail ? (
@@ -354,18 +456,22 @@ export function LookBookCompletionActions({
               </p>
               <p className="mt-5 max-w-2xl text-sm leading-7 text-white/66">
                 {emailDeliveryPending
-                  ? "Your selections are safely saved, but email delivery is temporarily delayed. You can view or download your Look Book now and retry the email shortly."
-                  : `We’ve sent your ${definition.residenceLabel} Look Book to ${savedEmail}.`}
+                  ? (deliveryRetryAvailable ? "Your selections are safely saved, but email delivery has not been confirmed. You can view or download your Look Book now and retry delivery." : "Your Look Book is saved. Our team needs to confirm email delivery before another send; please contact hello@housedelivery.ca. You can still view or download it now.")
+                  : `Your ${definition.residenceLabel} Look Book email has been accepted for delivery to ${savedEmail}.`}
               </p>
             </div>
           ) : null}
 
-          {hasSavedLookBook ? (
+          {savedEmail && followUpNotificationPending ? <p role="status" className="mt-5 text-sm leading-6 text-white/70">Your contact request is saved; the team notification is delayed. Retrying delivery will not resend an already accepted Look Book email.</p> : null}
+          {savedEmail && (emailDeliveryPending || followUpNotificationPending) && deliveryRetryAvailable ? <button type="button" disabled={submitting} onClick={() => void retryDelivery()} className="mt-5 min-h-12 border border-white/50 px-5 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:opacity-50">{submitting ? "Retrying…" : "Retry delivery"}</button> : null}
+          {error && activeForm === null ? <p role="alert" className="mt-5 text-sm text-white">{error}</p> : null}
+
+          {hasSavedLookBook || firstNationsBook ? (
             <div
               className={`mt-8 grid max-w-3xl gap-3 ${savedView ? "sm:grid-cols-1" : "sm:grid-cols-2"}`}
               data-lookbook-saved-actions
             >
-              {!savedView ? (
+              {hasSavedLookBook && !savedView && !firstNationsBook ? (
                 <Link
                   href={hasSavedLookBook}
                   className="flex min-h-14 items-center justify-between gap-5 bg-white px-6 text-[10px] font-semibold uppercase tracking-[0.17em] text-black hover:bg-white/84 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
@@ -374,12 +480,19 @@ export function LookBookCompletionActions({
                   <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               ) : null}
+              {hasSavedLookBook && !firstNationsBook ? (
+                <Link href={`/build-your-home?lookBook=${encodeURIComponent(configurationId!)}#project-inquiry`} className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                  <span>Discuss This Look Book</span>
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </Link>
+              ) : null}
               <button
                 type="button"
-                onClick={downloadLookBook}
-                className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                onClick={print.download}
+                disabled={print.preparing}
+                className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-wait disabled:opacity-60"
               >
-                <span>Download PDF</span>
+                <span>{print.preparing ? "Preparing PDF…" : "Download PDF"}</span>
                 <Download className="size-4" aria-hidden="true" />
               </button>
             </div>
@@ -407,25 +520,25 @@ export function LookBookCompletionActions({
             data-lookbook-anonymous-link
             className="mt-8 inline-flex min-h-11 items-center gap-3 border-b border-white/28 text-[9px] font-semibold uppercase tracking-[0.17em] text-white/64 transition-colors hover:border-white hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
-            View online without saving
+            {firstNationsBook ? "View Look Book" : "View online without saving"}
             <ArrowDown className="size-4" aria-hidden="true" />
           </a>
 
           {activeForm === "email" ? (
             <form
               id="lookbook-email-form"
+              data-clarity-mask="true"
+              aria-labelledby="lookbook-email-heading"
               onSubmit={submitEmail}
-              className="mt-6 max-w-3xl bg-[#e7e3d8] p-6 text-black sm:p-9"
+              className="mt-6 max-w-3xl scroll-mt-40 bg-[#e7e3d8] p-6 text-black sm:p-9"
             >
               <div className="flex items-start justify-between gap-5">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/58">
                     Keep your Look Book
                   </p>
-                  <p className="mt-3 max-w-xl text-sm leading-6 text-black/62">
-                    Keep your selections, return anytime, and receive your
-                    personalized Look Book.
-                  </p>
+                  <h4 id="lookbook-email-heading" tabIndex={-1} className="mt-4 max-w-xl text-3xl font-medium leading-tight tracking-[-0.045em] sm:text-4xl">Your design. Yours to keep.</h4>
+                  <p className="mt-4 max-w-xl text-sm leading-7 text-black/70">We&apos;ll email your personalized Look Book so you can revisit your selections, share your ideas and enjoy bringing your vision together.</p>
                 </div>
                 <button
                   type="button"
@@ -438,28 +551,27 @@ export function LookBookCompletionActions({
               <div className="mt-7 grid gap-6 sm:grid-cols-2">
                 <label className={labelClass}>
                   First name / Required
-                  <input className={inputClass} name="firstName" autoComplete="given-name" required />
+                  <input className={inputClass} name="firstName" autoComplete="given-name" maxLength={80} defaultValue={savedCustomer?.firstName} required />
                 </label>
                 <label className={labelClass}>
                   Email address / Required
-                  <input className={inputClass} type="email" name="email" autoComplete="email" required />
+                  <input className={inputClass} type="email" name="email" autoComplete="email" maxLength={254} defaultValue={savedEmail} required />
                 </label>
                 <label className={`${labelClass} sm:col-span-2`}>
                   Phone / Optional
-                  <input className={inputClass} type="tel" name="phone" autoComplete="tel" />
+                  <input className={inputClass} type="tel" name="phone" autoComplete="tel" maxLength={50} />
                 </label>
               </div>
-              <label className="mt-7 flex min-h-12 items-start gap-3 text-sm leading-6 text-black/72">
+              <h5 className="mt-8 text-xl font-medium tracking-[-0.03em]">Ready to explore what&apos;s possible?</h5>
+              <label className="mt-4 flex min-h-12 items-start gap-3 text-sm leading-6 text-black/72">
                 <input className="mt-1 size-5 shrink-0 accent-black" type="checkbox" name="followUpRequested" />
-                <span>I’d like House Delivery to help me explore this home further.</span>
+                <span>{lookBookContactRequestText}</span>
               </label>
               <label className="hidden" aria-hidden="true">
                 Company<input name="company" tabIndex={-1} autoComplete="off" />
               </label>
               <p className="mt-6 text-xs leading-5 text-black/52">
-                We’ll use these details to deliver and save this Look Book. Project
-                follow-up only happens if you request it above. This does not
-                subscribe you to marketing.
+                {lookBookPrivacyText} <Link className="underline underline-offset-4" href="/privacy">Privacy &amp; Cookies</Link>
               </p>
               {error ? <p role="alert" className="mt-5 bg-amber-100 p-4 text-sm leading-6 text-amber-900">{error}</p> : null}
               <button
@@ -467,24 +579,27 @@ export function LookBookCompletionActions({
                 disabled={submitting}
                 className="mt-7 flex min-h-14 w-full items-center justify-between gap-5 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white disabled:cursor-wait disabled:opacity-55"
               >
-                <span>{submitting ? "Saving…" : "Get My Look Book"}</span>
+                <span>{submitting ? "Sending…" : "Send My Look Book"}</span>
                 <ArrowRight className="size-4" aria-hidden="true" />
               </button>
             </form>
           ) : null}
 
-          <div id="check-my-property" className="mt-12 border-t border-white/18 pt-8">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/52">
-              Optional next step
-            </p>
-            <div className="mt-4 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
+          {!firstNationsBook ? <div id="check-my-property" className="mt-12 border-t border-white/18 pt-8">
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/52">Optional next step</p>
+            <p className="mt-4 text-xl font-medium tracking-[-0.03em] text-white">Now, imagine coming home to it.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-white/64">You&apos;ve explored the possibilities. You&apos;ve made it your own. Whenever you&apos;re ready, we&apos;d love to help you explore how your design could come to life.</p>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-white/64">{billOfMaterialsCopy}</p>
+            <p className="mt-4 max-w-2xl text-sm leading-7 text-white/64"><span className="font-medium text-white/84">Experience your home before it&apos;s built.</span> A personalized architectural walkthrough can bring your selected design, interiors and finishes to life. {walkthroughQualification}</p>
+            <button type="button" onClick={openPropertyFormFromClosing} className="mt-5 inline-flex min-h-12 items-center gap-6 border-b border-white/50 text-[10px] font-semibold uppercase tracking-[.15em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">Let&apos;s bring it to life <ArrowRight className="size-4" aria-hidden="true" /></button>
+            <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
                 <h4 className="text-2xl font-medium tracking-[-0.04em] text-white sm:text-3xl">
                   Could this home work for your property?
                 </h4>
                 <p className="mt-3 max-w-xl text-sm leading-6 text-white/60">
                   Share a few project details when you’d like House Delivery to
-                  review fit and next steps.
+                  review how this selected home may fit your property and discuss next steps. This is a personal review, not an instant property snapshot.
                 </p>
               </div>
               <button
@@ -493,25 +608,25 @@ export function LookBookCompletionActions({
                 aria-expanded={activeForm === "property"}
                 className="flex min-h-14 items-center justify-between gap-5 border border-white/44 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white hover:bg-white hover:text-black"
               >
-                <span>Check My Property</span>
+                <span>Request a Review of This Home</span>
                 <House className="size-4" aria-hidden="true" />
               </button>
             </div>
-          </div>
+          </div> : null}
 
-          {activeForm === "property" ? (
+          {!firstNationsBook && activeForm === "property" ? (
             <form
               id="lookbook-property-form"
               onSubmit={submitProperty}
-              className="mt-6 max-w-4xl bg-[#e7e3d8] p-6 text-black sm:p-9"
+              className="scroll-mt-40 mt-6 max-w-4xl bg-[#e7e3d8] p-6 text-black sm:p-9"
             >
               <div className="flex items-start justify-between gap-5">
                 <div>
                   <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/58">
                     Property feasibility
                   </p>
-                  <h4 className="mt-3 text-2xl font-medium tracking-[-0.04em]">
-                    Check my property
+                  <h4 id="lookbook-property-heading" tabIndex={-1} className="mt-3 text-2xl font-medium tracking-[-0.04em] outline-none">
+                    Request a review of this home
                   </h4>
                 </div>
                 <button type="button" onClick={() => setActiveForm(null)} className="min-h-11 px-2 text-[9px] font-semibold uppercase tracking-[0.14em] text-black/58">Close</button>
@@ -540,13 +655,13 @@ export function LookBookCompletionActions({
                 you about whether this home may work for your property or project.
               </p>
               {error ? <p role="alert" className="mt-5 bg-amber-100 p-4 text-sm leading-6 text-amber-900">{error}</p> : null}
-              <button type="submit" disabled={submitting} className="mt-7 flex min-h-14 w-full items-center justify-between gap-5 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white disabled:cursor-wait disabled:opacity-55"><span>{submitting ? "Submitting…" : "Submit Property Check"}</span><ArrowRight className="size-4" aria-hidden="true" /></button>
+              <button type="submit" disabled={submitting} className="mt-7 flex min-h-14 w-full items-center justify-between gap-5 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white disabled:cursor-wait disabled:opacity-55"><span>{submitting ? "Submitting…" : "Request a Review of This Home"}</span><ArrowRight className="size-4" aria-hidden="true" /></button>
             </form>
           ) : null}
         </div>
       </section>
 
-      {children(personalizedHomeTitle, savedCustomer)}
+      {children(personalizedHomeTitle, print, savedCustomer, firstNationsBook ? undefined : openPropertyFormFromClosing)}
 
       <section
         className="look-book-screen-control bg-[#111216] px-5 pb-16 text-white sm:px-8 sm:pb-20 lg:px-12 lg:pb-24"
@@ -555,14 +670,14 @@ export function LookBookCompletionActions({
         <div className="mx-auto grid max-w-[1504px] gap-8 border-t border-white/20 pt-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-end lg:gap-16">
           <div>
             <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/52">
-              {personalizedHomeTitle} Look Book
+              {displayTitle} Look Book
             </p>
             <h3 className="mt-4 text-[clamp(2rem,3.5vw,3.75rem)] font-medium leading-[0.92] tracking-[-0.05em] text-white">
               Ready when you are.
             </h3>
           </div>
           <div className={`grid gap-3 ${savedView ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
-            {!hasSavedLookBook && !savedView ? (
+            {!firstNationsBook && !hasSavedLookBook && !savedView ? (
               <button
                 type="button"
                 onClick={openEmailFormFromClosing}
@@ -573,7 +688,7 @@ export function LookBookCompletionActions({
                 <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
               </button>
             ) : null}
-            {hasSavedLookBook && !savedView ? (
+            {!firstNationsBook && hasSavedLookBook && !savedView ? (
               <Link
                 href={hasSavedLookBook}
                 className="flex min-h-14 items-center justify-between gap-4 bg-white px-5 text-[9px] font-semibold uppercase tracking-[0.15em] text-black hover:bg-white/84 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
@@ -584,24 +699,37 @@ export function LookBookCompletionActions({
             ) : null}
             <button
               type="button"
-              onClick={downloadLookBook}
-              className={`${savedView ? "bg-white text-black hover:bg-white/84" : "border border-white/44 text-white hover:bg-white hover:text-black"} flex min-h-14 items-center justify-between gap-4 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white`}
+              onClick={print.download}
+              disabled={print.preparing}
+              className={`${savedView ? "bg-white text-black hover:bg-white/84" : "border border-white/44 text-white hover:bg-white hover:text-black"} flex min-h-14 items-center justify-between gap-4 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-wait disabled:opacity-60`}
             >
-              <span>Download My Look Book</span>
+              <span>{print.preparing ? "Preparing PDF…" : "Download My Look Book"}</span>
               <Download className="size-4 shrink-0" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={openPropertyFormFromClosing}
-              aria-expanded={activeForm === "property"}
-              className="flex min-h-14 items-center justify-between gap-4 border border-white/44 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-              <span>Check My Property</span>
-              <House className="size-4 shrink-0" aria-hidden="true" />
-            </button>
+            {printStatus === "error" ? <p role="alert" className="text-sm text-white/80">Some Look Book images or fonts couldn’t load. Try again to prepare the complete PDF.</p> : null}
+            {firstNationsReturnHref ? (
+              <a
+                href={firstNationsReturnHref}
+                className="flex min-h-14 items-center justify-between gap-4 border border-white/44 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                <span>Return to My Project</span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </a>
+            ) : !firstNationsBook ? (
+              <button
+                type="button"
+                onClick={openPropertyFormFromClosing}
+                aria-expanded={activeForm === "property"}
+                className="flex min-h-14 items-center justify-between gap-4 border border-white/44 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white hover:bg-white hover:text-black focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+              >
+                <span>Request a Review of This Home</span>
+                <House className="size-4 shrink-0" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         </div>
       </section>
+      {printFeedback}
     </>
   );
 }

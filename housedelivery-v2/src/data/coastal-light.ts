@@ -23,7 +23,7 @@ export const coastalLightCollection = {
   introduction:
     "A bright, composed visual direction shaped by pale oak, warm whites, soft ivory stone and quiet West Coast character.",
   coordinationStatement:
-    "Coastal Light establishes a shared material language for Solace. Cabinetry, stone, bathrooms, doors, lighting and storage are still selected category by category, allowing Premium included choices and controlled Signature upgrades to work within the same direction.",
+    "Coastal Light is an illustrative design direction for Solace. Cabinetry, stone, bathrooms, doors, lighting and storage are selected category by category within the chosen Premium or Signature finish collection. Project-specific scope and pricing remain subject to review.",
   heroImage: {
     src: "/images/solace/design-collections/premium-coastal-light.png",
     alt: "Coastal Light kitchen and living space with pale oak cabinetry, warm white stone and coastal views",

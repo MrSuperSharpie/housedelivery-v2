@@ -9,7 +9,8 @@ import { ScrollReveal } from "@/components/scroll-reveal";
 import { SiteHeader } from "@/components/site-header";
 
 export const metadata: Metadata = {
-  title: "First Nations Housing | House Delivery",
+  title: "First Nations Housing",
+  alternates: { canonical: "https://www.housedelivery.ca/first-nations-inspired" },
   description:
     "Explore a coordinated housing pathway for First Nations communities, from home selection and design through project planning, local participation and delivery.",
 };
@@ -160,7 +161,7 @@ export default function FirstNationsInspiredPage() {
 
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
               <Link
-                href="/plan-a-housing-project"
+                href="/first-nations-project-planner"
                 className="group inline-flex items-center justify-between gap-5 bg-white px-5 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0B0C10] transition-colors hover:bg-white/82"
               >
                 Plan a Housing Project
@@ -280,7 +281,7 @@ export default function FirstNationsInspiredPage() {
                 </HeadlineReveal>
               </div>
               <Link
-                href="/plan-a-housing-project"
+                href="/first-nations-project-planner"
                 className="group inline-flex min-h-14 items-center justify-between gap-10 bg-white px-6 py-4 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#0B0C10] transition-colors hover:bg-white/82"
               >
                 Plan a Housing Project

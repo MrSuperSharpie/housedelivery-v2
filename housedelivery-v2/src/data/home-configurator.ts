@@ -8,17 +8,24 @@ import type {
 
 export type HomeInclusionLevel = "premium" | "signature";
 
+export function isHomeInclusionLevel(value: unknown): value is HomeInclusionLevel {
+  return value === "premium" || value === "signature";
+}
+
 export type HomeInclusionOption = {
   id: string;
   level: HomeInclusionLevel;
   optionNumber: string;
   name: string;
+  legacyOnly?: boolean;
+  shared?: boolean;
   description?: string;
   image: InclusionImage;
   editorial?: LookBookOptionEditorial;
 };
 
 type HomeSelectableCategoryBase = {
+  residence?: "a" | "b" | "shared";
   id: string;
   number: string;
   title: string;
@@ -95,10 +102,12 @@ export type HomeSelection = {
 export type HomeConfiguration = {
   schemaVersion: number;
   homeId: string;
+  finishLevel?: HomeInclusionLevel;
   inclusionSelections: Partial<Record<string, HomeSelection>>;
   flooringSelections: Partial<Record<string, HomeSelection>>;
   reviewStatus: "draft" | "ready-for-review";
   lookBookPersonalization: LookBookPersonalization | null;
+  inclusionTier?: HomeInclusionLevel;
   culturalExteriorInterest?: boolean;
 };
 
@@ -115,8 +124,8 @@ export type ResolvedFlooringSelection = {
 
 export function getHomeInclusionLevelLabel(level: HomeInclusionLevel) {
   return level === "premium"
-    ? "Premium — Included"
-    : "Signature — Upgrade";
+    ? "Premium finish collection"
+    : "Signature finish collection";
 }
 
 export function hasDesignBoardImages(

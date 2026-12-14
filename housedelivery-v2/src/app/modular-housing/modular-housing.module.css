@@ -1,0 +1,129 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: #0b0c10;
+}
+
+.heroMedia {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.heroImage {
+  object-fit: cover;
+  object-position: center 45%;
+  animation: settle 1.8s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.heroVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  opacity: 0;
+  transition: opacity .6s ease;
+}
+
+.heroVideo[data-playing="true"] { opacity: 1; }
+
+.heroShade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(0deg, #0b0c10 0%, rgb(11 12 16 / .88) 18%, rgb(11 12 16 / .18) 66%, rgb(11 12 16 / .32) 100%),
+    linear-gradient(90deg, rgb(11 12 16 / .35), transparent 75%);
+}
+
+.heroContent {
+  display: flex;
+  min-height: max(760px, 100svh);
+  flex-direction: column;
+}
+
+.multiImageFrame,
+.exteriorFrame,
+.livingFrame,
+.bedroomFrame,
+.bathroomFrame {
+  position: relative;
+  overflow: hidden;
+  background: #292b2b;
+}
+
+.multiImageFrame { aspect-ratio: 1586 / 992; }
+.exteriorFrame { aspect-ratio: 1585 / 992; }
+.livingFrame { aspect-ratio: 1774 / 887; }
+.bedroomFrame { aspect-ratio: 3 / 2; }
+.bathroomFrame { aspect-ratio: 3 / 2; }
+
+.coverImage {
+  object-fit: cover;
+  object-position: center;
+}
+
+.caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 1rem;
+  color: rgb(255 255 255 / .55);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .13em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.darkCaption { color: rgb(0 0 0 / .5); }
+
+.rooms {
+  display: grid;
+  grid-template-columns: 1.2fr .8fr;
+  align-items: start;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  margin-top: clamp(5rem, 10vw, 10rem);
+}
+
+.bathroomFigure { margin-top: clamp(4rem, 10vw, 10rem); }
+
+@keyframes settle {
+  from { transform: scale(1.04); }
+  to { transform: scale(1); }
+}
+
+@media (max-width: 767px) {
+  .heroContent {
+    min-height: max(760px, 100svh);
+  }
+
+  .heroImage {
+    object-position: 57% center;
+  }
+
+  .heroVideo { object-position: 57% center; }
+
+  .heroShade {
+    background: linear-gradient(0deg, #0b0c10 0%, rgb(11 12 16 / .9) 27%, rgb(11 12 16 / .18) 75%, rgb(11 12 16 / .42) 100%);
+  }
+
+  .multiImageFrame { aspect-ratio: 4 / 5; }
+  .multiImageFrame .coverImage { object-position: 58% center; }
+  .exteriorFrame { aspect-ratio: 1322 / 992; }
+  .livingFrame { aspect-ratio: 1122 / 1402; }
+  .bedroomFrame,
+  .bathroomFrame { aspect-ratio: 4 / 3; }
+  .rooms { display: block; margin-top: 6rem; }
+  .bathroomFigure { margin-top: 6rem; }
+  .caption { flex-wrap: wrap; gap: .25rem 1rem; }
+
+  .caption span:last-child { opacity: .8; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroImage { animation: none; }
+  .heroVideo { transition: none; }
+}

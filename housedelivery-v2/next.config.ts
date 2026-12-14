@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   deploymentId,
   serverExternalPackages: ["@sparticuz/chromium", "playwright-core"],
   outputFileTracingIncludes: {
+    "/api/lookbooks/personalized-pdf": [
+      "./node_modules/@sparticuz/chromium/bin/**/*",
+      "./node_modules/playwright-core/browsers.json",
+    ],
     "/lookbook/*/pdf": [
       "./node_modules/@sparticuz/chromium/bin/**/*",
       "./node_modules/playwright-core/browsers.json",
@@ -25,8 +29,26 @@ const nextConfig: NextConfig = {
       "./node_modules/playwright-core/browsers.json",
     ],
   },
+  async redirects() {
+    return [{ source: "/executive/index.html", destination: "/executive", permanent: true }];
+  },
   async headers() {
     return [
+      {
+        source: "/lookbook/personalized-print",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        ],
+      },
+      {
+        source: "/lookbook/:configurationId([a-fA-F0-9-]{36})/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+        ],
+      },
       {
         source: "/internal/project-review/:path*",
         headers: [
@@ -46,7 +68,9 @@ const nextConfig: NextConfig = {
     // Keep every generated derivative in the high-fidelity range. Images that
     // require exact source pixels (logos and Visual Guide boards) opt out of
     // recompression at the component level.
-    qualities: [95, 100],
+    qualities: [90, 95, 100],
+    // Prefer AVIF for high-fidelity photos; retain WebP for compatible delivery.
+    formats: ["image/avif", "image/webp"],
     remotePatterns: [
       {
         protocol: "https",

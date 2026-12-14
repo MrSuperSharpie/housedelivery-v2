@@ -14,6 +14,7 @@ export type LookBookPersonalization = {
     name: string;
     location?: string;
     designGroupId: string;
+    documentAccess?: "signed-v1";
     designGroupName: string;
     assignedQuantity: number;
     deliveryGroup: string;
@@ -67,6 +68,7 @@ export type LookBookSelection = {
   zoneId?: string;
   label: string;
   optionName: string;
+  shared?: boolean;
   level: "premium" | "signature";
   description?: string;
   image: InclusionImage;
