@@ -441,7 +441,7 @@ function take(automatic) {
   bookmark = time < ending.end ? { time, p, showOpening } : null;
   hold = null;
   playing = false;
-  score.sync(secondsAt(time), false);
+  score.sync(secondsAt(time), false, 0.175);
   const from = camera.clone();
   if (time >= ending.photo && !motion.matches) {
     const push = 1 + 0.025 * ease(time, ending.photo, ending.photo + 4);
@@ -523,9 +523,11 @@ function resumeFilm() {
   leave();
   wake();
   playing = true;
+  score.play(secondsAt(time));
   last = performance.now();
 }
 function reset() {
+  score.sync(secondsAt(time), false);
   leave();
   showOpening = true;
   $("reveal")
@@ -555,6 +557,7 @@ $("advantage").onclick = () => {
   p = 1;
   scrubbed = false;
   playing = true;
+  score.play(secondsAt(time));
   last = performance.now();
 };
 $("progress").onpointerdown = engage;
@@ -567,6 +570,8 @@ $("play").onclick = () => {
   if (explore || time >= ending.end) reset();
   if (time === 0) awakeUntil = 0;
   playing = !playing;
+  if (playing) score.play(secondsAt(time));
+  else score.sync(secondsAt(time), false);
   invalidate();
   last = performance.now();
 };

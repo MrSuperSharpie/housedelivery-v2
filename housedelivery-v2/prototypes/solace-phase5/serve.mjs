@@ -40,9 +40,9 @@ for (const route of ["/", "/experiences/solace", "/solace-model.html"])
   assets.set(route, ["text/html; charset=utf-8", page]);
 createServer((req, res) => {
   const path = req.url.split("?")[0];
-  if (path === "/solace-preview/solace.m4a") {
-    readFile("../../artifacts/solace-cinematic-edition/master/solace.m4a").then(
-      (bytes) => res.writeHead(200, { "Content-Type": "audio/mp4", "Cache-Control": "no-store" }).end(bytes),
+  if (path === "/solace-preview/first-light.mp3") {
+    readFile("../../src/lib/solace/audio/first-light.mp3").then(
+      (bytes) => res.writeHead(200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" }).end(bytes),
       () => res.writeHead(404).end(),
     );
     return;

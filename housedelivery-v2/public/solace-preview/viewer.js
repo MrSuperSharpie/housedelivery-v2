@@ -27319,9 +27319,28 @@ void main() {
 
   // soundtrack.js
   function soundtrack(button) {
-    let context, gain, buffer, source, origin, loading2;
-    let silentAt = 0;
-    let enabled = false, elapsed = 0, rolling = false, disposed = false;
+    const url = "/solace-preview/first-light.mp3";
+    const preference = "solace.sound";
+    const controller = new AbortController();
+    let context, gain, buffer, source, loading2;
+    let enabled = false, muted2 = false, disposed = false, silentAt = 0;
+    try {
+      muted2 = sessionStorage.getItem(preference) === "muted";
+    } catch {
+    }
+    function label() {
+      const text = enabled ? "Mute soundtrack" : "Watch with sound";
+      button.setAttribute("aria-pressed", String(enabled));
+      button.setAttribute("aria-label", text);
+      button.title = text;
+    }
+    function unavailable() {
+      if (disposed) return;
+      enabled = false;
+      label();
+      button.title = "Soundtrack unavailable. Select to retry.";
+      button.setAttribute("aria-label", button.title);
+    }
     function setup() {
       if (context) return;
       context = new AudioContext();
@@ -27329,11 +27348,16 @@ void main() {
       gain.gain.value = 0;
       gain.connect(context.destination);
     }
-    function label() {
-      const text = enabled ? "Mute soundtrack" : "Watch with sound";
-      button.setAttribute("aria-pressed", String(enabled));
-      button.setAttribute("aria-label", text);
-      button.title = text;
+    function load() {
+      if (disposed || buffer || loading2) return;
+      loading2 = fetch(url, { signal: controller.signal, priority: "low" }).then((response) => {
+        if (!response.ok) throw Error("First Light unavailable");
+        return response.arrayBuffer();
+      }).then((bytes) => context.decodeAudioData(bytes)).then((decoded) => {
+        if (!disposed) buffer = decoded;
+      }).catch(unavailable).finally(() => {
+        loading2 = null;
+      });
     }
     function fade2(value, seconds) {
       const now = context.currentTime;
@@ -27346,72 +27370,73 @@ void main() {
       }
       level.linearRampToValueAtTime(value, now + seconds);
     }
-    function stop() {
+    function stop(seconds) {
       if (!source) return;
-      fade2(0, 0.075);
-      silentAt = context.currentTime + 0.08;
+      fade2(0, seconds);
+      silentAt = context.currentTime + seconds + 3e-3;
       source.stop(silentAt);
       source = null;
     }
-    function sync(seconds, playing2) {
-      elapsed = seconds;
-      rolling = playing2;
-      if (!enabled || !playing2 || !buffer || context.state !== "running" || seconds >= buffer.duration) {
-        stop();
-        return;
+    function enable() {
+      if (muted2 || disposed) return;
+      try {
+        setup();
+        enabled = true;
+        label();
+        context.resume().catch(unavailable);
+        load();
+        if (source) fade2(1, 0.055);
+      } catch {
+        unavailable();
       }
+    }
+    button.onclick = () => {
+      muted2 = enabled;
+      try {
+        sessionStorage.setItem(preference, muted2 ? "muted" : "enabled");
+      } catch {
+      }
+      if (!muted2) return enable();
+      enabled = false;
+      label();
+      if (source) fade2(0, 0.045);
+    };
+    function sync(seconds, playing2, release = 0.045) {
+      if (!playing2) return stop(release);
+      if (source || !enabled || !buffer || context.state !== "running" || disposed) return;
       const now = context.currentTime;
-      if (source && Math.abs(now - origin - seconds) < 0.11) return;
-      const next = Math.max(silentAt, now + (source ? 0.026 : 9e-3));
-      if (source) {
-        fade2(0, 0.022);
-        source.stop(next);
-      }
+      const next = Math.max(now, silentAt);
+      const offset = seconds + next - now;
+      if (offset >= buffer.duration) return;
       source = context.createBufferSource();
       source.buffer = buffer;
       source.connect(gain);
-      gain.gain.setValueAtTime(0, next);
-      gain.gain.linearRampToValueAtTime(1, next + 0.29);
-      source.start(next, seconds + next - now);
-      origin = now - seconds;
+      const level = gain.gain;
+      level.setValueAtTime(0, next);
+      level.linearRampToValueAtTime(1, next + (offset < 0.03 ? 6e-3 : 0.045));
+      source.start(next, offset);
     }
-    button.onclick = async () => {
-      enabled = !enabled;
-      label();
-      if (!enabled) {
-        stop();
-        return;
-      }
-      try {
-        setup();
-        await context.resume();
-        loading2 ??= fetch("/solace-preview/solace.m4a").then((r) => {
-          if (!r.ok) throw Error("Score unavailable");
-          return r.arrayBuffer();
-        }).then((bytes) => context.decodeAudioData(bytes));
-        buffer = await loading2;
-        if (!disposed) sync(elapsed, rolling);
-      } catch {
-        loading2 = null;
-        enabled = false;
-        label();
-        button.title = "Soundtrack unavailable. Select to retry.";
-        button.setAttribute("aria-label", button.title);
-      }
-    };
     return {
       sync,
+      // Only an intentional Play, Replay or Resume may opt in automatically.
+      play(seconds) {
+        enable();
+        sync(seconds, true);
+      },
       prepare() {
         try {
           setup();
           if (context.state === "running") context.suspend().catch(() => {
           });
+          load();
         } catch {
         }
       },
       dispose() {
         disposed = true;
-        stop();
+        controller.abort();
+        stop(0);
+        buffer = null;
         context?.close();
       }
     };
@@ -29956,7 +29981,7 @@ void main() {
     bookmark = time < ending.end ? { time, p, showOpening } : null;
     hold = null;
     playing = false;
-    score.sync(secondsAt(time), false);
+    score.sync(secondsAt(time), false, 0.175);
     const from = camera.clone();
     if (time >= ending.photo && !motion.matches) {
       const push = 1 + 0.025 * ease(time, ending.photo, ending.photo + 4);
@@ -30033,9 +30058,11 @@ void main() {
     leave();
     wake();
     playing = true;
+    score.play(secondsAt(time));
     last = performance.now();
   }
   function reset() {
+    score.sync(secondsAt(time), false);
     leave();
     showOpening = true;
     $("reveal").getAnimations().forEach((anim) => anim.cancel());
@@ -30063,6 +30090,7 @@ void main() {
     p = 1;
     scrubbed = false;
     playing = true;
+    score.play(secondsAt(time));
     last = performance.now();
   };
   $("progress").onpointerdown = engage;
@@ -30075,6 +30103,8 @@ void main() {
     if (explore || time >= ending.end) reset();
     if (time === 0) awakeUntil = 0;
     playing = !playing;
+    if (playing) score.play(secondsAt(time));
+    else score.sync(secondsAt(time), false);
     invalidate();
     last = performance.now();
   };
