@@ -30157,8 +30157,11 @@ void main() {
   }
   function frame(now) {
     pending = false;
-    const dt = Math.max(0, Math.min(1 / 24, (now - last) / 1e3));
-    last = now;
+    const clock2 = performance.now();
+    const tick = Math.max(last, clock2 - now > 50 ? clock2 : now);
+    const elapsed = (tick - last) / 1e3;
+    last = tick;
+    const dt = Math.min(1 / 24, elapsed);
     if (document.hidden) return;
     if (hold != null && (hold += dt) >= 0.8) take(true);
     if (handoff) advanceHandoff(dt);
@@ -30173,7 +30176,7 @@ void main() {
       dirty = true;
     }
     if (playing) {
-      time = sceneAt(secondsAt(time) + dt);
+      time = sceneAt(secondsAt(time) + elapsed);
       p = cinematic(time);
       if (scrubbed && Math.round(p * 5) !== stage) scrubbed = false;
       dirty = true;

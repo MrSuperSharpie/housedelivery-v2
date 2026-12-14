@@ -653,9 +653,15 @@ function invalidate() {
 }
 function frame(now) {
   pending = false;
-  // A stalled tab must not skip multiple film frames in one step.
-  const dt = Math.max(0, Math.min(1 / 24, (now - last) / 1000));
-  last = now;
+  // The film uses elapsed foreground time, not a fixed budget per frame.
+  // Capping a delayed frame accumulates drift against the uninterrupted score.
+  // Keep vsync timestamps for regular frames and discard stale callback times
+  // after a long main-thread stall. Visibility changes rebase last below.
+  const clock = performance.now();
+  const tick = Math.max(last, clock - now > 50 ? clock : now);
+  const elapsed = (tick - last) / 1000;
+  last = tick;
+  const dt = Math.min(1 / 24, elapsed);
   if (document.hidden) return;
   if (hold != null && (hold += dt) >= 0.8) take(true);
   if (handoff) advanceHandoff(dt);
@@ -670,7 +676,7 @@ function frame(now) {
     dirty = true;
   }
   if (playing) {
-    time = sceneAt(secondsAt(time) + dt);
+    time = sceneAt(secondsAt(time) + elapsed);
     p = cinematic(time);
     if (scrubbed && Math.round(p * 5) !== stage) scrubbed = false;
     dirty = true;
