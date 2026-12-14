@@ -137,11 +137,20 @@ function titles(closingText) {
 export function finish(layer, photo, logo, phases) {
   const ctx = layer.getContext("2d");
   const title = titles(phases[11]);
+  const shades = new Map();
+  let settled = "";
   const gradient = (y, span, color) => {
+    const old = shades.get(y === 0);
+    if (old && old.span === span && old.color === color) {
+      ctx.fillStyle = old.shade;
+      ctx.fillRect(0, y, innerWidth, span);
+      return;
+    }
     const shade = ctx.createLinearGradient(0, y, 0, y + span);
     shade.addColorStop(0, color);
     if (y === 0) shade.addColorStop(0.42, color);
     shade.addColorStop(1, "rgba(17,25,30,0)");
+    shades.set(y === 0, { span, color, shade });
     ctx.fillStyle = shade;
     ctx.fillRect(0, y, innerWidth, span);
   };
@@ -149,6 +158,17 @@ export function finish(layer, photo, logo, phases) {
     const layout = composition(photo);
     const { w, h, width, height, cy, matte } = layout;
     const clock = secondsAt(t);
+    // The photograph and launch layers cannot change during the 3D section
+    // or once the final signature and push have settled.
+    const key =
+      t >= opening.model && t < ending.align && clock >= opening.end && t < ending.message
+        ? "model"
+        : t >= ending.brand + 1.65
+          ? "end"
+          : "";
+    const state = key && [key, w, h, reduced, devicePixelRatio].join("/");
+    if (state && state === settled) return;
+    settled = state;
     title(t, clock, reduced, showOpening);
     const entering = t < opening.model;
     const opacity = entering
@@ -167,6 +187,7 @@ export function finish(layer, photo, logo, phases) {
     if (!opacity) return;
     const ratio = Math.min(devicePixelRatio, 2);
     if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
+      shades.clear();
       layer.width = Math.round(w * ratio);
       layer.height = Math.round(h * ratio);
     }

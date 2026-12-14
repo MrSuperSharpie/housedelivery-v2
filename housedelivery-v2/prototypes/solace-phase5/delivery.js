@@ -145,7 +145,9 @@ export function delivery(layer, renderer, scene, model) {
       width <= height
         ? element("study").getBoundingClientRect().bottom + 6
         : element("mark").getBoundingClientRect().bottom;
-    const bottom = document.querySelector(".controls").getBoundingClientRect().top - 12;
+    const controls = document.querySelector(".controls");
+    const bottom =
+      (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 12;
     stage ??= logistics(model, scene.environment);
     stage.study(seconds, renderer, width, height, top, bottom);
     alpha(fade * ease(seconds, 0, 0.75) * (1 - ease(seconds, 3.62, 4.38)), () =>

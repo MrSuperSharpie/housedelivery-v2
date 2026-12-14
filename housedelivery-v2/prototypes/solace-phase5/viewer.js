@@ -1,3 +1,4 @@
+import { exploration } from "./explore.js";
 import {
   introduction,
   study,
@@ -43,6 +44,7 @@ const renderer = new T.WebGLRenderer({ canvas, context: gl, alpha: true, antiali
 renderer.shadowMap.enabled = true;
 // The house lights are stationary. A camera move alone does not change the shadow map.
 const captureMode = new URLSearchParams(location.search).has("capture");
+const explore = !captureMode && new URLSearchParams(location.search).get("mode") === "explore";
 renderer.shadowMap.autoUpdate = captureMode;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -108,7 +110,7 @@ function cinematic(s) {
 function seek(progress) {
   showOpening = false;
   resume = null;
-  if ((time > ending.align || time < opening.model) && !captureMode && !motion.matches) {
+  if (!explore && (time > ending.align || time < opening.model) && !captureMode && !motion.matches) {
     const layer = $("reveal");
     layer.animate([{ opacity: layer.style.opacity }, { opacity: 0 }], {
       duration: 520,
@@ -127,7 +129,7 @@ function seek(progress) {
     else b = m;
   }
   time = p === 0 ? opening.wide : p === 1 ? 25.4 : (a + b) / 2;
-  dirty = true;
+  invalidate();
 }
 function boxCorners(g, callback) {
   const { min, max } = g.bounds;
@@ -152,6 +154,9 @@ function defaultAngle(progress = p, returning = time >= 42) {
       : 0.096 + 0.289 * reveal - 0.091 * interiors - 0.055 * ease(progress, 0.77, 1),
   ];
 }
+// A fit uses the same projected corners across six solver passes.
+const points = new Float64Array(model.groups.length * 8 * 3);
+let logoBottom, footerTop;
 function fit(visible, [a, b], zoom) {
   const w = innerWidth,
     h = innerHeight,
@@ -165,12 +170,12 @@ function fit(visible, [a, b], zoom) {
   const fov = 28,
     unit = h / (2 * Math.tan((fov * Math.PI) / 360));
   // Reserve the actual logo bounds at every breakpoint, including landscape.
-  const top = $("mark").getBoundingClientRect().bottom + Math.min(14, h * 0.022);
-  const foot = document.querySelector("footer").getBoundingClientRect().top;
+  const top = logoBottom + Math.min(14, h * 0.022);
+  const foot = footerTop;
   const height = Math.max(h * 0.22, foot - top - Math.min(14, h * 0.018));
   const marginX = w * (small ? 0.459 : 0.429) * zoom,
     marginY = height * 0.458 * zoom;
-  const points = [];
+  let count = 0;
   // Fit the projected bounds, including the two moving room groups, even while orbiting.
   let distance = 1;
   for (const g of visible)
@@ -179,7 +184,9 @@ function fit(visible, [a, b], zoom) {
       const x = v.dot(right),
         y = v.dot(up),
         z = v.dot(back);
-      points.push([x, y, z]);
+      points[count++] = x;
+      points[count++] = y;
+      points[count++] = z;
       distance = Math.max(distance, z + unit * Math.max(Math.abs(x) / marginX, Math.abs(y) / marginY));
     });
   let xoff = 0,
@@ -189,7 +196,10 @@ function fit(visible, [a, b], zoom) {
       x1 = -Infinity,
       y0 = Infinity,
       y1 = -Infinity;
-    for (const [x, y, z] of points) {
+    for (let j = 0; j < count; j += 3) {
+      const x = points[j],
+        y = points[j + 1],
+        z = points[j + 2];
       const scale = unit / Math.max(0.1, distance - z);
       x0 = Math.min(x0, x * scale);
       x1 = Math.max(x1, x * scale);
@@ -221,15 +231,16 @@ function fit(visible, [a, b], zoom) {
   ];
 }
 let paths, layoutKey, resume;
+let measure = true;
 function prepare() {
-  const key = [
-    innerWidth,
-    innerHeight,
-    $("mark").getBoundingClientRect().bottom,
-    document.querySelector("footer").getBoundingClientRect().top,
-  ].join("/");
+  if (!measure && !captureMode) return;
+  measure = false;
+  logoBottom = explore ? $("hints").getBoundingClientRect().bottom : $("mark").getBoundingClientRect().bottom;
+  footerTop = document.querySelector("footer").getBoundingClientRect().top;
+  const key = [innerWidth, innerHeight, logoBottom, footerTop].join("/");
   if (key === layoutKey) return;
   layoutKey = key;
+  if (explore) return;
   const portrait = innerWidth / innerHeight < 0.86;
   function stops(anchors, returning) {
     return anchors.map((f) => [
@@ -268,10 +279,11 @@ function framing() {
   align(camera, photo, time, motion.matches);
 }
 function resize() {
+  measure = true;
   previous = -1;
   renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 740 ? 1.8 : 2));
   renderer.setSize(innerWidth, innerHeight, false);
-  dirty = true;
+  invalidate();
 }
 function ui() {
   const index = scrubbed ? Math.round(p * 5) : cues.findLastIndex((t) => time >= t);
@@ -333,6 +345,9 @@ function ui() {
     $("play").querySelector("span").textContent = label;
     $("symbol").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
   }
+  if (p === ui.progress && heading === ui.heading) return;
+  ui.progress = p;
+  ui.heading = heading;
   $("progress").value = p * 100;
   $("progress").setAttribute("aria-valuetext", heading + ", " + Math.round(100 * p) + "%");
   document.querySelector(".scrub").style.setProperty("--pct", 100 * p + "%");
@@ -344,7 +359,8 @@ let frameValid = false;
 const lastView = new T.Matrix4(),
   lastProjection = new T.Matrix4();
 function draw() {
-  ui();
+  // Camera-only updates do not change captions or disclosure text.
+  if (!explore || previous !== p || stage < 0) ui();
   prepare();
   if (previous !== p || wasReturning !== time >= 42) {
     wasReturning = time >= 42;
@@ -373,10 +389,23 @@ function draw() {
     lastProjection.copy(camera.projectionMatrix);
     frameValid = true;
   }
-  reveal(time, motion.matches, !playing, showOpening);
+  if (!explore) reveal(time, motion.matches, !playing, showOpening);
   dirty = false;
 }
+let demoStart;
+function stopDemo() {
+  demoStart = undefined;
+}
+function assembled() {
+  stopDemo();
+  seek(0);
+  manual = true;
+  az = -0.48;
+  tilt = 0.18;
+  zoom = zoomGoal = 1;
+}
 function reset() {
+  if (explore) return assembled();
   showOpening = true;
   resume = null;
   $("reveal")
@@ -385,7 +414,7 @@ function reset() {
   scrubbed = false;
   p = time = 0;
   playing = false;
-  dirty = true;
+  invalidate();
   az = tilt = 0;
   zoom = zoomGoal = 1;
   manual = false;
@@ -394,6 +423,7 @@ $("reset").onclick = reset;
 $("advantage").onclick = () => {
   reset();
   time = study.end;
+  invalidate();
   p = 1;
   scrubbed = false;
   playing = true;
@@ -401,6 +431,7 @@ $("advantage").onclick = () => {
 };
 $("progress").oninput = (e) => seek(+e.target.value / 100);
 $("play").onclick = () => {
+  if (explore) return;
   if (time >= ending.end) reset();
   if (time === 0) awakeUntil = 0;
   if (!playing && (manual || zoomGoal !== 1 || zoom !== 1)) {
@@ -420,7 +451,7 @@ $("play").onclick = () => {
     scrubbed = time >= cues[stop + 1];
   } else scrubbed = false;
   playing = !playing;
-  dirty = true;
+  invalidate();
   last = performance.now();
 };
 $("full").onclick = async () => {
@@ -455,7 +486,7 @@ function rotate(dx, dy) {
   }
   az -= dx * 0.005;
   tilt = T.MathUtils.clamp(tilt + dy * 0.005, 0.05, 0.69);
-  dirty = true;
+  invalidate();
 }
 function magnify(f) {
   resume = null;
@@ -465,8 +496,8 @@ function magnify(f) {
     showOpening = false;
     playing = false;
   }
-  zoomGoal = T.MathUtils.clamp(zoomGoal * f, 0.75, 1.072);
-  dirty = true;
+  zoomGoal = T.MathUtils.clamp(zoomGoal * f, 0.75, explore ? 2.4 : 1.072);
+  invalidate();
 }
 canvas.onwheel = (e) => {
   e.preventDefault();
@@ -498,15 +529,33 @@ canvas.onkeydown = (e) => {
   if (dx || dy) rotate(dx * 25, dy * 20);
   else if (e.key === "+" || e.key === "=") magnify(1.08);
   else if (e.key === "-") magnify(0.91);
-  else if (e.key === " ") $("play").click();
+  else if (e.key === " " && !explore) $("play").click();
   else if (e.key === "Home") reset();
   else return;
   e.preventDefault();
 };
+let pending = false;
+function schedule() {
+  if (!pending && !captureMode && !document.hidden && loading.hidden) {
+    pending = true;
+    requestAnimationFrame(frame);
+  }
+}
+function invalidate() {
+  dirty = true;
+  schedule();
+}
 function frame(now) {
+  pending = false;
   // A stalled tab must not skip multiple film frames in one step.
   const dt = Math.max(0, Math.min(1 / 24, (now - last) / 1000));
   last = now;
+  if (demoStart !== undefined) {
+    const t = Math.min(1, Math.max(0, (now - demoStart) / 2650));
+    az = -0.48 + 0.17 * Math.sin(Math.PI * t) ** 2;
+    seek(0.085 * Math.sin(Math.PI * t) ** 4);
+    if (t === 1) assembled();
+  }
   if (playing && !document.hidden) {
     if (resume) {
       resume.elapsed += dt;
@@ -526,16 +575,18 @@ function frame(now) {
   if (dirty && loading.hidden) {
     draw();
   }
-  requestAnimationFrame(frame);
+  if (playing || demoStart !== undefined || zoom !== zoomGoal) schedule();
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) score.sync(secondsAt(time), false);
+  else invalidate();
   last = performance.now();
 });
 addEventListener("resize", resize);
 addEventListener("pagehide", (e) => {
   if (!e.persisted) {
     score.dispose();
+    boundsObserver.disconnect();
     story.dispose();
     model.dispose();
     light.dispose();
@@ -543,24 +594,43 @@ addEventListener("pagehide", (e) => {
     renderer.dispose();
   }
 });
+if (explore) {
+  exploration({ reset: assembled, cancel: stopDemo });
+  motion.addEventListener("change", () => {
+    if (demoStart !== undefined) assembled();
+  });
+}
+const boundsObserver = new ResizeObserver(() => {
+  measure = true;
+  invalidate();
+});
+for (const element of [$("mark"), document.querySelector("footer"), $("hints")]) {
+  if (element) boundsObserver.observe(element);
+}
 document.body.classList.toggle("capture", captureMode);
 resize();
 Promise.all([document.fonts.ready, photo.decode(), $("mark").decode()])
   .then(() => {
     // Warm both shader paths, the instanced house and the delivery scene
     // behind the loading surface before enabling the transport.
-    for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, opening.wide, opening.start, 0]) {
-      time = at;
-      p = cinematic(time);
+    measure = true;
+    if (explore) {
+      assembled();
       draw();
-    }
-    playing = !captureMode && !motion.matches;
+      if (!motion.matches) demoStart = performance.now();
+    } else
+      for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, opening.wide, opening.start, 0]) {
+        time = at;
+        p = cinematic(time);
+        draw();
+      }
+    playing = !explore && !captureMode && !motion.matches;
     awakeUntil = 0;
     draw();
     last = performance.now();
     loading.hidden = true;
     $("play").disabled = $("advantage").disabled = $("sound").disabled = false;
-    dirty = true;
+    invalidate();
   })
   .catch((error) => {
     console.error(error);
@@ -610,4 +680,4 @@ if (captureMode) {
       return visible;
     },
   };
-} else requestAnimationFrame(frame);
+}

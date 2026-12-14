@@ -113,6 +113,12 @@ export function kit(scene) {
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      // Only upload an instanced batch if one of its rigid groups moved.
+      batch.transforms = [...new Set(batch.parts.map((part) => part.g))].map((group) => ({
+        group,
+        scale: NaN,
+        offset: new T.Vector3(),
+      }));
       batch.mesh = mesh;
       meshes.push(mesh);
       scene.add(mesh);
@@ -231,7 +237,7 @@ export function kit(scene) {
   }
   function pose(progress, portrait, returning) {
     const { visible, alpha } = layout(progress, portrait, returning);
-    for (const { mesh, parts, mat, lane } of batches.values()) {
+    for (const { mesh, parts, mat, lane, transforms } of batches.values()) {
       const opacity = alpha[lane] ?? 1;
       mesh.visible = opacity > 0.001;
       mesh.count = mesh.visible ? parts.length : 0;
@@ -249,6 +255,15 @@ export function kit(scene) {
       mesh.castShadow = opacity > 0.72 && !materials[mat].transparent;
       mesh.renderOrder = lane === "glazing" ? 2 : lane === "cladding" ? 3 : 0;
       if (mat === "lamp") surface.emissiveIntensity = 2.2;
+      let moved = false;
+      for (const state of transforms) {
+        const { scale, offset } = state.group;
+        if (state.scale === scale && state.offset.equals(offset)) continue;
+        state.scale = scale;
+        state.offset.copy(offset);
+        moved = true;
+      }
+      if (!moved) continue;
       let n = 0;
       for (const part of parts) {
         const { scale, offset } = part.g;

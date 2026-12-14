@@ -798,3 +798,239 @@ footer small {
     max-width: 43vw;
   }
 }
+
+/* Explore the Home in 3D */
+.explore #advantage,
+.explore #sound,
+.explore #play {
+  display: none;
+}
+.explore #loading {
+  background: #f6f5ef;
+  color: #685338;
+}
+.explore #loading::after {
+  content: "Solace";
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+.explore .actions {
+  align-items: center;
+}
+.explore #reset,
+.explore .film {
+  width: auto;
+  aspect-ratio: auto;
+  gap: 8px;
+  padding: 0 17px;
+  white-space: nowrap;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  height: 44px;
+}
+.explore .film {
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  color: #fffdf7;
+  background: #252520;
+  border-radius: 50px;
+}
+.film svg {
+  color: #dbbc8c;
+  width: 16px;
+}
+.explore #help {
+  font-size: 18px;
+}
+.explore #hints {
+  pointer-events: none;
+  position: absolute;
+  display: flex;
+  gap: clamp(16px, 3.2vw, 65px);
+  justify-content: center;
+  inset: clamp(96px, 12vh, 180px) 0 auto;
+  align-items: center;
+  color: #544e45;
+  transition:
+    opacity 0.45s,
+    visibility 0.45s;
+  font-size: clamp(13px, 1vw, 20px);
+  font-weight: 460;
+}
+#hints.dismissed {
+  opacity: 0;
+  visibility: hidden;
+}
+#hints span {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+#hints svg {
+  color: #94703f;
+  width: 1.6em;
+  flex: none;
+}
+.explore #caption {
+  height: clamp(64px, 9vh, 120px);
+  gap: 6px;
+}
+.explore h1 {
+  font-size: clamp(19px, 2.1vw, 45px);
+}
+.explore .controls {
+  margin-block: 12px;
+}
+.explore .ends {
+  font-size: clamp(13px, 1vw, 22px);
+}
+.explore .guide {
+  font-size: clamp(14px, 1.1vw, 24px);
+  color: #70522d;
+  margin-bottom: 6px;
+}
+.explore .line {
+  height: 32px;
+}
+.explore input {
+  top: -5px;
+}
+.explore input::-webkit-slider-thumb {
+  background: #ac8046;
+  box-shadow:
+    0 0 0 5px #c1985e33,
+    0 2px 7px #78573077;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #hints:not(.dismissed) svg {
+    animation: gesture 1.65s 0.45s ease-in-out;
+  }
+  @keyframes gesture {
+    50% {
+      transform: translateY(-3px) rotate(-9deg);
+    }
+  }
+}
+@media (max-width: 960px) {
+  .explore .brand {
+    width: 136px;
+  }
+  .explore #hints {
+    inset: 90px 4vw auto;
+    gap: 1em;
+  }
+  .explore #hints span {
+    flex-direction: column;
+    text-align: center;
+    text-wrap: balance;
+    flex: 1;
+  }
+}
+@media (max-width: 660px) {
+  .explore header {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .explore .brand {
+    width: 116px;
+    margin-top: 12px;
+  }
+  .explore .actions {
+    margin: 12px auto 0;
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+  }
+  .explore #reset,
+  .explore .film {
+    font-size: 12px;
+    padding: 0 9px;
+    gap: 4px;
+  }
+  .explore .actions button {
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .explore #hints {
+    top: 138px;
+    font-size: 12px;
+    gap: 0;
+    left: 2vw;
+    right: 2vw;
+  }
+  .explore #hints span {
+    justify-content: start;
+    max-width: 150px;
+  }
+  .explore #hints {
+    align-items: start;
+  }
+  .explore #caption {
+    height: 82px;
+  }
+  .explore h1 {
+    font-size: clamp(15px, 4.5vw, 22px);
+    text-wrap: balance;
+  }
+  .explore .guide {
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .explore .actions {
+    gap: 4px;
+  }
+  .explore .film svg,
+  .explore #reset svg {
+    display: none;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .explore header {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+  .explore .brand {
+    width: 15vw;
+  }
+  .explore .actions {
+    margin: 6px 0 0;
+    width: auto;
+    gap: 4px;
+  }
+  .explore #hints {
+    top: 55px;
+    gap: 14px;
+    font-size: 11px;
+  }
+  .explore #hints span {
+    flex: initial;
+    flex-direction: row;
+    max-width: none;
+    gap: 3px;
+  }
+  .explore #caption {
+    height: 30px;
+  }
+  .explore h1 {
+    font-size: 14px;
+  }
+  .explore #kicker {
+    display: none;
+  }
+  .explore .controls {
+    margin: 4px auto;
+  }
+  .explore .guide,
+  .explore .ends {
+    font-size: 11px;
+    margin: 0;
+  }
+  .explore .line {
+    height: 23px;
+  }
+  .explore input {
+    top: -9.5px;
+  }
+}

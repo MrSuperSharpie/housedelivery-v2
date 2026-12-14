@@ -1,5 +1,73 @@
 "use strict";
 (() => {
+  // explore.js
+  function exploration({ reset: reset2, cancel }) {
+    document.body.classList.add("explore");
+    const actions = document.querySelector(".actions");
+    const scrub = document.querySelector(".scrub");
+    const touch = matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints;
+    const svg = (paths2) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + paths2 + "</svg>";
+    const play = svg('<path d="M7 4l12 8-12 8z" fill="currentColor"/>');
+    actions.insertAdjacentHTML(
+      "afterbegin",
+      '<a href="/experience?film" class="film">' + play + "Watch the Film</a>"
+    );
+    actions.insertAdjacentHTML(
+      "beforeend",
+      '<button id="help" title="Interaction hints" aria-label="Interaction hints" aria-controls="hints" aria-expanded="true">?</button>'
+    );
+    actions.querySelector(".film").addEventListener("click", () => {
+      try {
+        sessionStorage.setItem("solace-film", String(Date.now()));
+      } catch {
+      }
+    });
+    document.querySelector("#reset").append("Reset View");
+    document.querySelector("#reset").onclick = reset2;
+    const gestures = [
+      [
+        '<path d="M3 10c0-8 18-8 18 0m-3-2 3 3 2-4M9 21l-5-6c-1-2 1-3 3-1l2 1V9a1.5 1.5 0 0 1 3 0v4l5-1c3 0 3 3 2 6l-1 3"/>',
+        touch ? "Swipe to rotate" : "Drag to rotate"
+      ],
+      [
+        '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/>',
+        touch ? "Pinch to zoom" : "Scroll to zoom"
+      ],
+      [
+        '<path d="M2 7h9m5 0h6M2 17h4m5 0h11"/><circle cx="13.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+        touch ? "Slide to take the home apart" : "Move the slider to take the home apart"
+      ]
+    ];
+    document.querySelector("header").insertAdjacentHTML(
+      "afterend",
+      '<aside id="hints">' + gestures.map(([icon, label]) => "<span>" + svg(icon) + label + "</span>").join("") + "</aside>"
+    );
+    scrub.insertAdjacentHTML("afterbegin", '<div class="guide">Slide to reveal what goes into a home.</div>');
+    const hints = document.querySelector("#hints");
+    const help = document.querySelector("#help");
+    function show(on) {
+      hints.classList.toggle("dismissed", !on);
+      hints.setAttribute("aria-hidden", String(!on));
+      help.setAttribute("aria-expanded", String(on));
+    }
+    help.onclick = () => show(hints.classList.contains("dismissed"));
+    const engage = () => {
+      cancel();
+      if (!hints.classList.contains("dismissed")) show(false);
+    };
+    const scene2 = document.querySelector("#scene");
+    scene2.addEventListener("pointerdown", cancel);
+    scene2.addEventListener("pointermove", (e) => {
+      if (e.buttons) engage();
+    });
+    scene2.addEventListener("wheel", engage, { passive: true });
+    scene2.addEventListener("keydown", (e) => {
+      if (/^(Arrow|[+=-])/.test(e.key)) engage();
+    });
+    scrub.addEventListener("pointerdown", cancel);
+    scrub.addEventListener("input", engage);
+  }
+
   // node_modules/three/build/three.core.js
   /**
    * @license
@@ -4977,10 +5045,10 @@
      * @param {Array<Vector3>} points - An array holding 3D position data as instances of {@link Vector3}.
      * @return {Box3} A reference to this bounding box.
      */
-    setFromPoints(points) {
+    setFromPoints(points2) {
       this.makeEmpty();
-      for (let i = 0, il = points.length; i < il; i++) {
-        this.expandByPoint(points[i]);
+      for (let i = 0, il = points2.length; i < il; i++) {
+        this.expandByPoint(points2[i]);
       }
       return this;
     }
@@ -5494,16 +5562,16 @@
      * @param {Vector3} [optionalCenter] - The center of the sphere.
      * @return {Sphere} A reference to this sphere.
      */
-    setFromPoints(points, optionalCenter) {
+    setFromPoints(points2, optionalCenter) {
       const center = this.center;
       if (optionalCenter !== void 0) {
         center.copy(optionalCenter);
       } else {
-        _box$3.setFromPoints(points).getCenter(center);
+        _box$3.setFromPoints(points2).getCenter(center);
       }
       let maxRadiusSq = 0;
-      for (let i = 0, il = points.length; i < il; i++) {
-        maxRadiusSq = Math.max(maxRadiusSq, center.distanceToSquared(points[i]));
+      for (let i = 0, il = points2.length; i < il; i++) {
+        maxRadiusSq = Math.max(maxRadiusSq, center.distanceToSquared(points2[i]));
       }
       this.radius = Math.sqrt(maxRadiusSq);
       return this;
@@ -8670,10 +8738,10 @@
      * @param {number} i2 - The array index representing the third corner of the triangle.
      * @return {Triangle} A reference to this triangle.
      */
-    setFromPointsAndIndices(points, i0, i1, i2) {
-      this.a.copy(points[i0]);
-      this.b.copy(points[i1]);
-      this.c.copy(points[i2]);
+    setFromPointsAndIndices(points2, i0, i1, i2) {
+      this.a.copy(points2[i0]);
+      this.b.copy(points2[i1]);
+      this.c.copy(points2[i2]);
       return this;
     }
     /**
@@ -10824,22 +10892,22 @@
      * @param {Array<Vector2>|Array<Vector3>} points - The points.
      * @return {BufferGeometry} A reference to this instance.
      */
-    setFromPoints(points) {
+    setFromPoints(points2) {
       const positionAttribute = this.getAttribute("position");
       if (positionAttribute === void 0) {
         const position = [];
-        for (let i = 0, l = points.length; i < l; i++) {
-          const point = points[i];
+        for (let i = 0, l = points2.length; i < l; i++) {
+          const point = points2[i];
           position.push(point.x, point.y, point.z || 0);
         }
         this.setAttribute("position", new Float32BufferAttribute(position, 3));
       } else {
-        const l = Math.min(points.length, positionAttribute.count);
+        const l = Math.min(points2.length, positionAttribute.count);
         for (let i = 0; i < l; i++) {
-          const point = points[i];
+          const point = points2[i];
           positionAttribute.setXYZ(i, point.x, point.y, point.z || 0);
         }
-        if (points.length > positionAttribute.count) {
+        if (points2.length > positionAttribute.count) {
           console.warn("THREE.BufferGeometry: Buffer size too small for points data. Use .dispose() and create a new geometry.");
         }
         positionAttribute.needsUpdate = true;
@@ -13915,11 +13983,11 @@
      * @param {number} [phiLength=Math.PI*2] - The radian (0 to 2PI) range of the lathed section 2PI is a
      * closed lathe, less than 2PI is a portion.
      */
-    constructor(points = [new Vector2(0, -0.5), new Vector2(0.5, 0), new Vector2(0, 0.5)], segments2 = 12, phiStart = 0, phiLength = Math.PI * 2) {
+    constructor(points2 = [new Vector2(0, -0.5), new Vector2(0.5, 0), new Vector2(0, 0.5)], segments2 = 12, phiStart = 0, phiLength = Math.PI * 2) {
       super();
       this.type = "LatheGeometry";
       this.parameters = {
-        points,
+        points: points2,
         segments: segments2,
         phiStart,
         phiLength
@@ -13939,11 +14007,11 @@
       const prevNormal = new Vector3();
       let dx = 0;
       let dy = 0;
-      for (let j = 0; j <= points.length - 1; j++) {
+      for (let j = 0; j <= points2.length - 1; j++) {
         switch (j) {
           case 0:
-            dx = points[j + 1].x - points[j].x;
-            dy = points[j + 1].y - points[j].y;
+            dx = points2[j + 1].x - points2[j].x;
+            dy = points2[j + 1].y - points2[j].y;
             normal.x = dy * 1;
             normal.y = -dx;
             normal.z = dy * 0;
@@ -13951,12 +14019,12 @@
             normal.normalize();
             initNormals.push(normal.x, normal.y, normal.z);
             break;
-          case points.length - 1:
+          case points2.length - 1:
             initNormals.push(prevNormal.x, prevNormal.y, prevNormal.z);
             break;
           default:
-            dx = points[j + 1].x - points[j].x;
-            dy = points[j + 1].y - points[j].y;
+            dx = points2[j + 1].x - points2[j].x;
+            dy = points2[j + 1].y - points2[j].y;
             normal.x = dy * 1;
             normal.y = -dx;
             normal.z = dy * 0;
@@ -13973,13 +14041,13 @@
         const phi = phiStart + i * inverseSegments * phiLength;
         const sin = Math.sin(phi);
         const cos = Math.cos(phi);
-        for (let j = 0; j <= points.length - 1; j++) {
-          vertex2.x = points[j].x * sin;
-          vertex2.y = points[j].y;
-          vertex2.z = points[j].x * cos;
+        for (let j = 0; j <= points2.length - 1; j++) {
+          vertex2.x = points2[j].x * sin;
+          vertex2.y = points2[j].y;
+          vertex2.z = points2[j].x * cos;
           vertices.push(vertex2.x, vertex2.y, vertex2.z);
           uv.x = i / segments2;
-          uv.y = j / (points.length - 1);
+          uv.y = j / (points2.length - 1);
           uvs.push(uv.x, uv.y);
           const x = initNormals[3 * j + 0] * sin;
           const y = initNormals[3 * j + 1];
@@ -13988,11 +14056,11 @@
         }
       }
       for (let i = 0; i < segments2; i++) {
-        for (let j = 0; j < points.length - 1; j++) {
-          const base = j + i * points.length;
+        for (let j = 0; j < points2.length - 1; j++) {
+          const base = j + i * points2.length;
           const a = base;
-          const b = base + points.length;
-          const c = base + points.length + 1;
+          const b = base + points2.length;
+          const c = base + points2.length + 1;
           const d = base + 1;
           indices.push(a, b, d);
           indices.push(c, d, b);
@@ -26971,6 +27039,11 @@ void main() {
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+        batch.transforms = [...new Set(batch.parts.map((part) => part.g))].map((group2) => ({
+          group: group2,
+          scale: NaN,
+          offset: new Vector3()
+        }));
         batch.mesh = mesh;
         meshes.push(mesh);
         scene2.add(mesh);
@@ -27062,7 +27135,7 @@ void main() {
     }
     function pose(progress, portrait, returning) {
       const { visible: visible2, alpha } = layout(progress, portrait, returning);
-      for (const { mesh, parts, mat, lane } of batches.values()) {
+      for (const { mesh, parts, mat, lane, transforms } of batches.values()) {
         const opacity = alpha[lane] ?? 1;
         mesh.visible = opacity > 1e-3;
         mesh.count = mesh.visible ? parts.length : 0;
@@ -27078,6 +27151,15 @@ void main() {
         mesh.castShadow = opacity > 0.72 && !materials[mat].transparent;
         mesh.renderOrder = lane === "glazing" ? 2 : lane === "cladding" ? 3 : 0;
         if (mat === "lamp") surface.emissiveIntensity = 2.2;
+        let moved = false;
+        for (const state of transforms) {
+          const { scale, offset } = state.group;
+          if (state.scale === scale && state.offset.equals(offset)) continue;
+          state.scale = scale;
+          state.offset.copy(offset);
+          moved = true;
+        }
+        if (!moved) continue;
         let n = 0;
         for (const part of parts) {
           const { scale, offset } = part.g;
@@ -27454,11 +27536,20 @@ void main() {
   function finish(layer, photo2, logo, phases2) {
     const ctx = layer.getContext("2d");
     const title2 = titles(phases2[11]);
+    const shades = /* @__PURE__ */ new Map();
+    let settled = "";
     const gradient = (y, span, color) => {
+      const old = shades.get(y === 0);
+      if (old && old.span === span && old.color === color) {
+        ctx.fillStyle = old.shade;
+        ctx.fillRect(0, y, innerWidth, span);
+        return;
+      }
       const shade = ctx.createLinearGradient(0, y, 0, y + span);
       shade.addColorStop(0, color);
       if (y === 0) shade.addColorStop(0.42, color);
       shade.addColorStop(1, "rgba(17,25,30,0)");
+      shades.set(y === 0, { span, color, shade });
       ctx.fillStyle = shade;
       ctx.fillRect(0, y, innerWidth, span);
     };
@@ -27466,6 +27557,10 @@ void main() {
       const layout = composition(photo2);
       const { w, h, width, height, cy, matte } = layout;
       const clock2 = secondsAt(t);
+      const key = t >= opening.model && t < ending.align && clock2 >= opening.end && t < ending.message ? "model" : t >= ending.brand + 1.65 ? "end" : "";
+      const state = key && [key, w, h, reduced, devicePixelRatio].join("/");
+      if (state && state === settled) return;
+      settled = state;
       title2(t, clock2, reduced, showOpening2);
       const entering = t < opening.model;
       const opacity = entering ? 1 - ease(t, opening.start, opening.model) : ease(t, ending.align, ending.photo);
@@ -27478,6 +27573,7 @@ void main() {
       if (!opacity) return;
       const ratio = Math.min(devicePixelRatio, 2);
       if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
+        shades.clear();
         layer.width = Math.round(w * ratio);
         layer.height = Math.round(h * ratio);
       }
@@ -28094,7 +28190,7 @@ void main() {
     pack("K-01", "KITCHEN", 3.39, 2.5, 2.54, 0.16, 0.71);
     pack("B-01", "BATHROOM", 2.45, 2.15, 1.87, 3.4, -0.2);
     function render(t, layout, renderer2, houseCamera) {
-      const { width: w, height: h, points, span, final, portrait } = layout;
+      const { width: w, height: h, points: points2, span, final, portrait } = layout;
       camera2.right = w;
       camera2.bottom = -h;
       camera2.top = 0;
@@ -28103,7 +28199,7 @@ void main() {
       ground.visible = true;
       dispatch.visible = true;
       const { join, excavation: dig, footing, walls, slab, erect, centre, dispatch: trips } = sequence(t);
-      const [left, mid, right] = points;
+      const [left, mid, right] = points2;
       const ready = [mix(left[0], mid[0], portrait ? 0.5 : 0.485), mix(left[1], mid[1], 0.5)];
       const gx = mix(mix(left[0], ready[0], join), final[0], centre), gy = mix(mix(left[1], ready[1], join), final[1], centre);
       const size = mix(span * (0.035 + (portrait ? 1e-3 : 9e-3) * join), final[2], centre);
@@ -28310,15 +28406,15 @@ void main() {
       paint();
       c.restore();
     }
-    function trace(points, amount) {
+    function trace(points2, amount) {
       c.lineWidth = 1.1;
       c.strokeStyle = "#bc9d6e";
       c.fillStyle = gold;
       c.beginPath();
-      c.moveTo(...points[0]);
-      let last2 = points[0];
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1], b = points[i], step = Math.max(0, Math.min(1, amount * (points.length - 1) - i + 1));
+      c.moveTo(...points2[0]);
+      let last2 = points2[0];
+      for (let i = 1; i < points2.length; i++) {
+        const a = points2[i - 1], b = points2[i], step = Math.max(0, Math.min(1, amount * (points2.length - 1) - i + 1));
         last2 = [mix2(a[0], b[0], step), mix2(a[1], b[1], step)];
         c.lineTo(...last2);
       }
@@ -28341,7 +28437,8 @@ void main() {
     function detail(seconds, viewport = prepare2(), fade2 = 1) {
       const { width, height } = viewport;
       const top = width <= height ? element("study").getBoundingClientRect().bottom + 6 : element("mark").getBoundingClientRect().bottom;
-      const bottom = document.querySelector(".controls").getBoundingClientRect().top - 12;
+      const controls = document.querySelector(".controls");
+      const bottom = (controls.offsetHeight ? controls : document.querySelector("small")).getBoundingClientRect().top - 12;
       stage2 ??= logistics(model2, scene2.environment);
       stage2.study(seconds, renderer2, width, height, top, bottom);
       alpha(
@@ -28384,17 +28481,17 @@ void main() {
       if (t < 24.38) return;
       const row = space / 3;
       const span = portrait ? Math.min(width * 0.389, row * 1.17) : Math.min(width * 0.29, space * 0.695);
-      const points = [0, 1, 2].map(
+      const points2 = [0, 1, 2].map(
         (i) => portrait ? [width * 0.254, under + (i + 0.5) * row] : [width * (0.18 + i * 0.32), under + 0.395 * space]
       );
-      const layout = { width, height, points, span, final, portrait };
+      const layout = { width, height, points: points2, span, final, portrait };
       stage2 ??= logistics(model2, scene2.environment);
       stage2.render(t, layout, renderer2, houseCamera);
       alpha(split * (1 - ease(t, 35.28, 35.94)), () => c.drawImage(renderer2.domElement, 0, 0, width, height));
       const headingSize = portrait ? Math.min(width * 0.039, row * 0.116, 23) : Math.min(width * 0.0185, space * 0.059, 36);
       const copySize = portrait ? Math.min(width * 0.033, row * 0.099, 18) : Math.min(width * 0.013, space * 0.042, 23);
       const caption = (i, title2, body, joined = false) => {
-        const [x, y] = points[i];
+        const [x, y] = points2[i];
         const centreX = portrait ? width * 0.49 : joined ? width * 0.34 : x;
         const start = portrait ? (joined ? under + row : y) - row * 0.425 : under + space * 0.655;
         const limit = portrait ? width * 0.485 : width * (joined ? 0.49 : 0.292);
@@ -28406,7 +28503,7 @@ void main() {
         const amount = ease(t, 24.4, 25.84);
         const x = width / 2;
         const start = under + space * 0.025, spine = under + space * 0.083;
-        for (const [i, [cx, cy]] of points.entries()) {
+        for (const [i, [cx, cy]] of points2.entries()) {
           alpha(i < 2 || portrait ? 1 - join : 1, () => {
             if (portrait)
               trace(
@@ -29490,6 +29587,7 @@ void main() {
   var renderer = new WebGLRenderer({ canvas, context: gl, alpha: true, antialias: true });
   renderer.shadowMap.enabled = true;
   var captureMode = new URLSearchParams(location.search).has("capture");
+  var explore = !captureMode && new URLSearchParams(location.search).get("mode") === "explore";
   renderer.shadowMap.autoUpdate = captureMode;
   renderer.shadowMap.type = PCFSoftShadowMap;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -29553,7 +29651,7 @@ void main() {
   function seek(progress) {
     showOpening = false;
     resume = null;
-    if ((time > ending.align || time < opening.model) && !captureMode && !motion.matches) {
+    if (!explore && (time > ending.align || time < opening.model) && !captureMode && !motion.matches) {
       const layer = $("reveal");
       layer.animate([{ opacity: layer.style.opacity }, { opacity: 0 }], {
         duration: 520,
@@ -29570,7 +29668,7 @@ void main() {
       else b = m;
     }
     time = p === 0 ? opening.wide : p === 1 ? 25.4 : (a + b) / 2;
-    dirty = true;
+    invalidate();
   }
   function boxCorners(g, callback) {
     const { min, max } = g.bounds;
@@ -29586,6 +29684,9 @@ void main() {
       returning ? 0.096 + 0.143 * ease(progress, 0, 0.53) : 0.096 + 0.289 * reveal2 - 0.091 * interiors - 0.055 * ease(progress, 0.77, 1)
     ];
   }
+  var points = new Float64Array(model.groups.length * 8 * 3);
+  var logoBottom;
+  var footerTop;
   function fit(visible2, [a, b], zoom2) {
     const w = innerWidth, h = innerHeight, small = w <= 760;
     const back = new Vector3(Math.cos(b) * Math.sin(a), Math.sin(b), Math.cos(b) * Math.cos(a));
@@ -29594,23 +29695,26 @@ void main() {
     for (const g of visible2) boxCorners(g, (v) => centre.expandByPoint(v));
     const target = centre.getCenter(new Vector3());
     const fov2 = 28, unit = h / (2 * Math.tan(fov2 * Math.PI / 360));
-    const top = $("mark").getBoundingClientRect().bottom + Math.min(14, h * 0.022);
-    const foot = document.querySelector("footer").getBoundingClientRect().top;
+    const top = logoBottom + Math.min(14, h * 0.022);
+    const foot = footerTop;
     const height = Math.max(h * 0.22, foot - top - Math.min(14, h * 0.018));
     const marginX = w * (small ? 0.459 : 0.429) * zoom2, marginY = height * 0.458 * zoom2;
-    const points = [];
+    let count = 0;
     let distance = 1;
     for (const g of visible2)
       boxCorners(g, (v) => {
         v.sub(target);
         const x = v.dot(right), y = v.dot(up), z = v.dot(back);
-        points.push([x, y, z]);
+        points[count++] = x;
+        points[count++] = y;
+        points[count++] = z;
         distance = Math.max(distance, z + unit * Math.max(Math.abs(x) / marginX, Math.abs(y) / marginY));
       });
     let xoff = 0, yoff = 0;
     for (let pass = 0; pass < 6; pass++) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const [x, y, z] of points) {
+      for (let j = 0; j < count; j += 3) {
+        const x = points[j], y = points[j + 1], z = points[j + 2];
         const scale = unit / Math.max(0.1, distance - z);
         x0 = Math.min(x0, x * scale);
         x1 = Math.max(x1, x * scale);
@@ -29644,15 +29748,16 @@ void main() {
   var paths;
   var layoutKey;
   var resume;
+  var measure = true;
   function prepare() {
-    const key = [
-      innerWidth,
-      innerHeight,
-      $("mark").getBoundingClientRect().bottom,
-      document.querySelector("footer").getBoundingClientRect().top
-    ].join("/");
+    if (!measure && !captureMode) return;
+    measure = false;
+    logoBottom = explore ? $("hints").getBoundingClientRect().bottom : $("mark").getBoundingClientRect().bottom;
+    footerTop = document.querySelector("footer").getBoundingClientRect().top;
+    const key = [innerWidth, innerHeight, logoBottom, footerTop].join("/");
     if (key === layoutKey) return;
     layoutKey = key;
+    if (explore) return;
     const portrait = innerWidth / innerHeight < 0.86;
     function stops(anchors, returning2) {
       return anchors.map((f) => [
@@ -29685,10 +29790,11 @@ void main() {
     align(camera, photo, time, motion.matches);
   }
   function resize() {
+    measure = true;
     previous = -1;
     renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 740 ? 1.8 : 2));
     renderer.setSize(innerWidth, innerHeight, false);
-    dirty = true;
+    invalidate();
   }
   function ui() {
     const index = scrubbed ? Math.round(p * 5) : cues.findLastIndex((t) => time >= t);
@@ -29736,6 +29842,9 @@ void main() {
       $("play").querySelector("span").textContent = label;
       $("symbol").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
     }
+    if (p === ui.progress && heading === ui.heading) return;
+    ui.progress = p;
+    ui.heading = heading;
     $("progress").value = p * 100;
     $("progress").setAttribute("aria-valuetext", heading + ", " + Math.round(100 * p) + "%");
     document.querySelector(".scrub").style.setProperty("--pct", 100 * p + "%");
@@ -29745,7 +29854,7 @@ void main() {
   var lastView = new Matrix4();
   var lastProjection = new Matrix4();
   function draw() {
-    ui();
+    if (!explore || previous !== p || stage < 0) ui();
     prepare();
     if (previous !== p || wasReturning !== time >= 42) {
       wasReturning = time >= 42;
@@ -29773,17 +29882,30 @@ void main() {
       lastProjection.copy(camera.projectionMatrix);
       frameValid = true;
     }
-    reveal(time, motion.matches, !playing, showOpening);
+    if (!explore) reveal(time, motion.matches, !playing, showOpening);
     dirty = false;
   }
+  var demoStart;
+  function stopDemo() {
+    demoStart = void 0;
+  }
+  function assembled() {
+    stopDemo();
+    seek(0);
+    manual = true;
+    az = -0.48;
+    tilt = 0.18;
+    zoom = zoomGoal = 1;
+  }
   function reset() {
+    if (explore) return assembled();
     showOpening = true;
     resume = null;
     $("reveal").getAnimations().forEach((anim) => anim.cancel());
     scrubbed = false;
     p = time = 0;
     playing = false;
-    dirty = true;
+    invalidate();
     az = tilt = 0;
     zoom = zoomGoal = 1;
     manual = false;
@@ -29792,6 +29914,7 @@ void main() {
   $("advantage").onclick = () => {
     reset();
     time = study.end;
+    invalidate();
     p = 1;
     scrubbed = false;
     playing = true;
@@ -29799,6 +29922,7 @@ void main() {
   };
   $("progress").oninput = (e) => seek(+e.target.value / 100);
   $("play").onclick = () => {
+    if (explore) return;
     if (time >= ending.end) reset();
     if (time === 0) awakeUntil = 0;
     if (!playing && (manual || zoomGoal !== 1 || zoom !== 1)) {
@@ -29816,7 +29940,7 @@ void main() {
       scrubbed = time >= cues[stop + 1];
     } else scrubbed = false;
     playing = !playing;
-    dirty = true;
+    invalidate();
     last = performance.now();
   };
   $("full").onclick = async () => {
@@ -29851,7 +29975,7 @@ void main() {
     }
     az -= dx * 5e-3;
     tilt = MathUtils.clamp(tilt + dy * 5e-3, 0.05, 0.69);
-    dirty = true;
+    invalidate();
   }
   function magnify(f) {
     resume = null;
@@ -29861,8 +29985,8 @@ void main() {
       showOpening = false;
       playing = false;
     }
-    zoomGoal = MathUtils.clamp(zoomGoal * f, 0.75, 1.072);
-    dirty = true;
+    zoomGoal = MathUtils.clamp(zoomGoal * f, 0.75, explore ? 2.4 : 1.072);
+    invalidate();
   }
   canvas.onwheel = (e) => {
     e.preventDefault();
@@ -29890,14 +30014,32 @@ void main() {
     if (dx || dy) rotate(dx * 25, dy * 20);
     else if (e.key === "+" || e.key === "=") magnify(1.08);
     else if (e.key === "-") magnify(0.91);
-    else if (e.key === " ") $("play").click();
+    else if (e.key === " " && !explore) $("play").click();
     else if (e.key === "Home") reset();
     else return;
     e.preventDefault();
   };
+  var pending = false;
+  function schedule2() {
+    if (!pending && !captureMode && !document.hidden && loading.hidden) {
+      pending = true;
+      requestAnimationFrame(frame);
+    }
+  }
+  function invalidate() {
+    dirty = true;
+    schedule2();
+  }
   function frame(now) {
+    pending = false;
     const dt = Math.max(0, Math.min(1 / 24, (now - last) / 1e3));
     last = now;
+    if (demoStart !== void 0) {
+      const t = Math.min(1, Math.max(0, (now - demoStart) / 2650));
+      az = -0.48 + 0.17 * Math.sin(Math.PI * t) ** 2;
+      seek(0.085 * Math.sin(Math.PI * t) ** 4);
+      if (t === 1) assembled();
+    }
     if (playing && !document.hidden) {
       if (resume) {
         resume.elapsed += dt;
@@ -29917,16 +30059,18 @@ void main() {
     if (dirty && loading.hidden) {
       draw();
     }
-    requestAnimationFrame(frame);
+    if (playing || demoStart !== void 0 || zoom !== zoomGoal) schedule2();
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) score.sync(secondsAt(time), false);
+    else invalidate();
     last = performance.now();
   });
   addEventListener("resize", resize);
   addEventListener("pagehide", (e) => {
     if (!e.persisted) {
       score.dispose();
+      boundsObserver.disconnect();
       story.dispose();
       model.dispose();
       light.dispose();
@@ -29934,21 +30078,40 @@ void main() {
       renderer.dispose();
     }
   });
+  if (explore) {
+    exploration({ reset: assembled, cancel: stopDemo });
+    motion.addEventListener("change", () => {
+      if (demoStart !== void 0) assembled();
+    });
+  }
+  var boundsObserver = new ResizeObserver(() => {
+    measure = true;
+    invalidate();
+  });
+  for (const element of [$("mark"), document.querySelector("footer"), $("hints")]) {
+    if (element) boundsObserver.observe(element);
+  }
   document.body.classList.toggle("capture", captureMode);
   resize();
   Promise.all([document.fonts.ready, photo.decode(), $("mark").decode()]).then(() => {
-    for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, opening.wide, opening.start, 0]) {
-      time = at;
-      p = cinematic(time);
+    measure = true;
+    if (explore) {
+      assembled();
       draw();
-    }
-    playing = !captureMode && !motion.matches;
+      if (!motion.matches) demoStart = performance.now();
+    } else
+      for (const at of [9.4, 14, 18, 21.5, 25.5, 26.35, 32, opening.wide, opening.start, 0]) {
+        time = at;
+        p = cinematic(time);
+        draw();
+      }
+    playing = !explore && !captureMode && !motion.matches;
     awakeUntil = 0;
     draw();
     last = performance.now();
     loading.hidden = true;
     $("play").disabled = $("advantage").disabled = $("sound").disabled = false;
-    dirty = true;
+    invalidate();
   }).catch((error) => {
     console.error(error);
     loading.textContent = "The Solace exterior could not be decoded. Please open this file in a browser with WebP support.";
@@ -29996,5 +30159,5 @@ void main() {
         return visible;
       }
     };
-  } else requestAnimationFrame(frame);
+  }
 })();
