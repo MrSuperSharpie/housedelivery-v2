@@ -27322,6 +27322,13 @@ void main() {
     let context, gain, buffer, source, origin, loading2;
     let silentAt = 0;
     let enabled = false, elapsed = 0, rolling = false, disposed = false;
+    function setup() {
+      if (context) return;
+      context = new AudioContext();
+      gain = context.createGain();
+      gain.gain.value = 0;
+      gain.connect(context.destination);
+    }
     function label() {
       const text = enabled ? "Mute soundtrack" : "Watch with sound";
       button.setAttribute("aria-pressed", String(enabled));
@@ -27376,12 +27383,7 @@ void main() {
         return;
       }
       try {
-        if (!context) {
-          context = new AudioContext();
-          gain = context.createGain();
-          gain.gain.value = 0;
-          gain.connect(context.destination);
-        }
+        setup();
         await context.resume();
         loading2 ??= fetch("/solace-preview/solace.m4a").then((r) => {
           if (!r.ok) throw Error("Score unavailable");
@@ -27399,6 +27401,14 @@ void main() {
     };
     return {
       sync,
+      prepare() {
+        try {
+          setup();
+          if (context.state === "running") context.suspend().catch(() => {
+          });
+        } catch {
+        }
+      },
       dispose() {
         disposed = true;
         stop();
@@ -27560,7 +27570,8 @@ void main() {
       const layout = composition(photo2);
       const { w, h, width, height, cy, matte } = layout;
       const clock2 = secondsAt(t);
-      const key = t >= opening.model && t < ending.align && clock2 >= opening.end && t < ending.message ? "model" : t >= ending.brand + 1.65 ? "end" : "";
+      const prime = t >= 46.35 && t < ending.align;
+      const key = t >= opening.model && t < ending.align && clock2 >= opening.end && t < ending.message ? prime ? "prepared" : "model" : t >= ending.brand + 1.65 ? "end" : "";
       const state = key && [key, w, h, reduced, devicePixelRatio].join("/");
       if (state && state === settled) return;
       settled = state;
@@ -27576,7 +27587,7 @@ void main() {
       const frozen = t >= ending.photo + 4 && t < ending.brand ? [w, h, reduced, devicePixelRatio].join("/") : "";
       if (frozen && frozen === still) return;
       still = frozen;
-      if (!opacity) return;
+      if (!opacity && !prime) return;
       const ratio = Math.min(devicePixelRatio, 2);
       if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
         shades.clear();
@@ -27593,6 +27604,7 @@ void main() {
         gradient(h, -h * 0.19, "rgba(12,18,16,.84)");
         gradient(0, h * 0.205, `rgba(16,26,36,${entering ? 0.16 : 0.73 * arrival})`);
       }
+      if (prime) return;
       if (edge < 1) {
         const mask = ctx.createLinearGradient(0, cy - height / 2, 0, cy + height / 2);
         for (const offset of [0, 0.17, 0.42, 0.65, 0.86, 1]) {
@@ -29835,8 +29847,9 @@ void main() {
     $("optional").hidden = notice === 0;
     $("optional").style.opacity = ease(notice, 0.4, 1);
     $("standard").style.opacity = 1 - ease(notice, 0, 0.4);
-    if (ui.optional !== notice >= 0.4) {
-      ui.optional = notice >= 0.4;
+    const optional = notice >= 0.4;
+    if (ui.optional !== optional) {
+      ui.optional = optional;
       $("standard").setAttribute("aria-hidden", String(ui.optional));
     }
     body.classList.toggle(
@@ -30018,6 +30031,7 @@ void main() {
     }
     ({ time, p, showOpening } = bookmark);
     leave();
+    wake();
     playing = true;
     last = performance.now();
   }
@@ -30064,6 +30078,11 @@ void main() {
     invalidate();
     last = performance.now();
   };
+  for (const button of [$("full"), $("sound")]) {
+    button.addEventListener("click", () => {
+      if (explore && (handoff || demo)) engage();
+    });
+  }
   $("full").onclick = async () => {
     const doc = document;
     try {
@@ -30214,6 +30233,7 @@ void main() {
       if (!captureMode && [18, 26.35, 36].includes(at)) await nextFrame();
     }
     if (!captureMode) {
+      score.prepare();
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       if (fence) {

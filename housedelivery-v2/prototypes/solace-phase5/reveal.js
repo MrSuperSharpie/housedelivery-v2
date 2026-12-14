@@ -161,9 +161,15 @@ export function finish(layer, photo, logo, phases) {
     const clock = secondsAt(t);
     // The photograph and launch layers cannot change during the 3D section
     // or once the final signature and push have settled.
+    // Wake the dormant photo canvas during the stationary assembled hold.
+    // The first visible feathered frame otherwise also pays the cost of
+    // restoring its backing store after almost a minute at zero opacity.
+    const prime = t >= 46.35 && t < ending.align;
     const key =
       t >= opening.model && t < ending.align && clock >= opening.end && t < ending.message
-        ? "model"
+        ? prime
+          ? "prepared"
+          : "model"
         : t >= ending.brand + 1.65
           ? "end"
           : "";
@@ -191,7 +197,7 @@ export function finish(layer, photo, logo, phases) {
       t >= ending.photo + 4 && t < ending.brand ? [w, h, reduced, devicePixelRatio].join("/") : "";
     if (frozen && frozen === still) return;
     still = frozen;
-    if (!opacity) return;
+    if (!opacity && !prime) return;
     const ratio = Math.min(devicePixelRatio, 2);
     if (layer.width !== Math.round(w * ratio) || layer.height !== Math.round(h * ratio)) {
       shades.clear();
@@ -212,6 +218,7 @@ export function finish(layer, photo, logo, phases) {
       gradient(h, -h * 0.19, "rgba(12,18,16,.84)");
       gradient(0, h * 0.205, `rgba(16,26,36,${entering ? 0.16 : 0.73 * arrival})`);
     }
+    if (prime) return;
     if (edge < 1) {
       const mask = ctx.createLinearGradient(0, cy - height / 2, 0, cy + height / 2);
       for (const offset of [0, 0.17, 0.42, 0.65, 0.86, 1]) {

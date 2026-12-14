@@ -301,8 +301,9 @@ function ui() {
   $("optional").hidden = notice === 0;
   $("optional").style.opacity = ease(notice, 0.4, 1);
   $("standard").style.opacity = 1 - ease(notice, 0, 0.4);
-  if (ui.optional !== notice >= 0.4) {
-    ui.optional = notice >= 0.4;
+  const optional = notice >= 0.4;
+  if (ui.optional !== optional) {
+    ui.optional = optional;
     $("standard").setAttribute("aria-hidden", String(ui.optional));
   }
   body.classList.toggle(
@@ -520,6 +521,7 @@ function resumeFilm() {
   }
   ({ time, p, showOpening } = bookmark);
   leave();
+  wake();
   playing = true;
   last = performance.now();
 }
@@ -568,6 +570,11 @@ $("play").onclick = () => {
   invalidate();
   last = performance.now();
 };
+for (const button of [$("full"), $("sound")]) {
+  button.addEventListener("click", () => {
+    if (explore && (handoff || demo)) engage();
+  });
+}
 $("full").onclick = async () => {
   const doc = document;
   try {
@@ -726,6 +733,7 @@ Promise.all([document.fonts.ready, photo.decode(), $("mark").decode()])
       if (!captureMode && [18, 26.35, 36].includes(at)) await nextFrame();
     }
     if (!captureMode) {
+      score.prepare();
       // Let the GPU finish compiling and drain pending uploads before starting
       // the film clock. Poll without blocking the main thread or forcing gl.finish().
       const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);

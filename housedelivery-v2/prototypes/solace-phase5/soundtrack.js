@@ -7,6 +7,13 @@ export function soundtrack(button) {
     elapsed = 0,
     rolling = false,
     disposed = false;
+  function setup() {
+    if (context) return;
+    context = new AudioContext();
+    gain = context.createGain();
+    gain.gain.value = 0;
+    gain.connect(context.destination);
+  }
   function label() {
     const text = enabled ? "Mute soundtrack" : "Watch with sound";
     button.setAttribute("aria-pressed", String(enabled));
@@ -62,12 +69,7 @@ export function soundtrack(button) {
       return;
     }
     try {
-      if (!context) {
-        context = new AudioContext();
-        gain = context.createGain();
-        gain.gain.value = 0;
-        gain.connect(context.destination);
-      }
+      setup();
       await context.resume();
       loading ??= fetch("/solace-preview/solace.m4a")
         .then((r) => {
@@ -87,6 +89,16 @@ export function soundtrack(button) {
   };
   return {
     sync,
+    prepare() {
+      // Initializing the platform audio device can block for hundreds of ms.
+      // No score request, decoding, or source until an explicit sound gesture.
+      try {
+        setup();
+        if (context.state === "running") context.suspend().catch(() => {});
+      } catch {
+        // Some browsers allow construction only inside the click handler.
+      }
+    },
     dispose() {
       disposed = true;
       stop();
