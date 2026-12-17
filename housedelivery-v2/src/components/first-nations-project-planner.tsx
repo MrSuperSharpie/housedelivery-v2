@@ -110,6 +110,8 @@ const sharedSteps = [
   { label: "Submit for Review", eyebrow: "Submit" },
 ] as const;
 
+const continueToProjectReviewLabel = "Continue to Project Review";
+
 const firstNationsSteps = [
   { label: "Housing Need", eyebrow: "Start" },
   { label: "Choose Homes", eyebrow: "Build" },
@@ -2325,7 +2327,7 @@ function OpportunityReport({
         <div data-planner-report-controls="top" className="mt-10 grid gap-3 lg:grid-cols-3">
           <button type="button" onClick={viewReport} className="inline-flex min-h-14 items-center justify-between gap-8 border border-black/28 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/68 transition-colors hover:border-black hover:text-black">View Opportunity Report <ArrowRight aria-hidden="true" className="size-4" /></button>
           <button type="button" onClick={printReport} disabled={preparingPrint} aria-busy={preparingPrint} data-planner-report-download="top" className="inline-flex min-h-14 items-center justify-between gap-8 border border-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black transition-colors hover:bg-black hover:text-white">{preparingPrint ? "Preparing PDF…" : "Download Opportunity Report"} <FileDown aria-hidden="true" className="size-4" /></button>
-          <button type="button" onClick={onBeginReview} className="inline-flex min-h-14 items-center justify-between gap-8 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-black/78">{state.audience === "first-nations" ? "Send to House Delivery Review" : "Begin Project Review"} <ArrowRight aria-hidden="true" className="size-4" /></button>
+          <button type="button" onClick={onBeginReview} className="inline-flex min-h-14 items-center justify-between gap-8 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-black/78">{state.audience === "first-nations" ? continueToProjectReviewLabel : "Begin Project Review"} <ArrowRight aria-hidden="true" className="size-4" /></button>
         </div>
         <CompletedPlannerLookBooks state={state} lines={summary.lines} />
       </div>
@@ -2969,7 +2971,7 @@ function OpportunityReport({
             onClick={onBeginReview}
             className="inline-flex min-h-16 items-center justify-between gap-8 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white transition-colors hover:bg-black/78 lg:col-span-2"
           >
-            {state.audience === "first-nations" ? "Send to House Delivery Review" : "Begin Project Review"} <ArrowRight aria-hidden="true" className="size-4" />
+            {state.audience === "first-nations" ? continueToProjectReviewLabel : "Begin Project Review"} <ArrowRight aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
@@ -3445,7 +3447,7 @@ function ProjectReviewStep({
             <label className="hidden" aria-hidden="true"><span>Company</span><input name="company" tabIndex={-1} autoComplete="off" /></label>
             <div className="sm:col-span-2">
               <button type="submit" disabled={submitting} aria-busy={submitting} className="inline-flex min-h-16 w-full items-center justify-between gap-8 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white transition-colors hover:bg-black/78 disabled:cursor-wait disabled:opacity-60">
-                {submitting ? "Sending Project Review…" : "Submit Project Review"}<ArrowRight aria-hidden="true" className="size-4" />
+                {submitting ? "Sending Project Review…" : isFirstNations ? "Submit Project to House Delivery" : "Submit Project Review"}<ArrowRight aria-hidden="true" className="size-4" />
               </button>
               {submissionError ? <p role="alert" className="mt-4 text-xs leading-5 text-black/60">{submissionError}</p> : null}
               <p className="mt-4 text-[10px] leading-4 text-black/40">{isFirstNations
@@ -3582,7 +3584,8 @@ export function FirstNationsProjectPlanner({
     : !state.portfolio.length ? Math.min(furthestStep, 1) : furthestStep;
   const canContinue = hasProjectDetails && (state.step === 0 || state.portfolio.length > 0);
   const atReview = state.step === reviewStep;
-  const returningToReview = !atReview && lastAvailableStep === reviewStep;
+  const onFirstNationsReport = state.audience === "first-nations" && state.step === reviewStep - 1;
+  const returningToReview = !atReview && !onFirstNationsReport && lastAvailableStep === reviewStep;
 
   function goToStep(step: number, focusTargetId?: string) {
     setState((current) => {
@@ -3621,7 +3624,7 @@ export function FirstNationsProjectPlanner({
         "Continue to Funding & Grants",
         "Continue to Review",
         "Create Opportunity Report",
-        "Continue to Project Review",
+        continueToProjectReviewLabel,
         state.reviewStatus === "submitted" ? "View review confirmation" : "Go to review contact",
       ][state.step]
     : [
