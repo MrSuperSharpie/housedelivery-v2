@@ -5,9 +5,8 @@ import {
   firstNationsPlannerCatalog,
 } from "@/data/first-nations-planner";
 import { models } from "@/data/models";
+import { resolveCurrentLookBook } from "@/lib/first-nations-designs";
 import {
-  LookBookValidationError,
-  parseCompletedLookBook,
   parseConfigurationId,
   singleLine,
 } from "@/lib/lookbook/domain";
@@ -169,27 +168,16 @@ export function parsePlannerProjectHandoff({
       );
     }
 
-    return line.designVariations.filter((variation) => {
+    return line.designVariations.map((variation) => {
       if (seenVariationIds.has(variation.id)) {
         throw new PlannerHandoffValidationError("Each Design Group must have a unique ID.");
       }
       seenVariationIds.add(variation.id);
-      return variation.status === "complete";
-    }).map((variation) => {
-      if (!variation.configuration || !variation.lookBookReference) {
+      const resolved = resolveCurrentLookBook(model, variation);
+      if (!variation.configuration || !resolved) {
         throw new PlannerHandoffValidationError(
-          "A completed Design Group must include a valid Look Book.",
+          `${model.name} — ${variation.label} requires a completed design and a current Look Book.`,
         );
-      }
-
-      let resolved;
-      try {
-        resolved = parseCompletedLookBook(homeSlug, variation.configuration);
-      } catch (error) {
-        if (error instanceof LookBookValidationError) {
-          throw new PlannerHandoffValidationError(error.message);
-        }
-        throw error;
       }
 
       const configurationId =
@@ -388,7 +376,7 @@ export function formatPlannerHandoffEmail(
     "→ SEPARATE DESIGN DEVELOPMENT AUTHORIZATION",
     "→ FEE APPROVAL + PAYMENT CLEARANCE",
     "→ EXPLICIT HOUSE DELIVERY FACTORY RELEASE",
-    "→ FACTORY VIRTUAL WALKTHROUGH + SPECIFICATION DEVELOPMENT",
+    "→ SPECIFICATION DEVELOPMENT",
     "→ HOUSE DELIVERY FINAL / REFINED PROJECT PRICING",
     "→ FINAL PROJECT / PURCHASE AGREEMENT",
     "",

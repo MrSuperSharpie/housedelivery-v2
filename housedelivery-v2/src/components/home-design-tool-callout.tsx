@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { HomeInclusionLevel } from "@/data/home-configurator";
 import { homePricing } from "@/data/home-pricing";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import {
   addPlannerHomeViewContextToProject,
   buildPlannerDesignHref,
+  readPlannerDesignSession,
 } from "@/lib/planner-design-session";
 import { matchesModelPlannerContext } from "@/lib/model-inquiry";
 import { usePlannerHomeViewContext } from "@/lib/use-planner-home-view-context";
@@ -53,6 +54,13 @@ export function HomeDesignToolCallout({
   const isComingSoon = availability === "coming-soon";
   const headingId = `home-design-tool-${variant}-heading`;
   const plannerHomeContext = usePlannerHomeViewContext();
+  const [firstNationsDesign, setFirstNationsDesign] = useState(false);
+  useEffect(() => {
+    const session = readPlannerDesignSession(window.location.search);
+    if (session?.audience === "first-nations") {
+      queueMicrotask(() => setFirstNationsDesign(true));
+    }
+  }, []);
   const [plannerActionError, setPlannerActionError] = useState("");
   const activePlannerContext =
     matchesModelPlannerContext(plannerHomeContext, { id: plannerModelId, name: homeName }) ? plannerHomeContext : undefined;
@@ -174,7 +182,7 @@ export function HomeDesignToolCallout({
       </div>
 
       <div className={cn("max-w-2xl", isPrimary && "lg:justify-self-end")}>
-        {isPrimary && !isPreviewOnly && !isComingSoon ? <p data-home-walkthrough-invitation className="mb-6 text-sm leading-7 text-white/60"><span className="font-medium text-white/84">Experience your home before it&apos;s built.</span> Explore an optional personalized architectural walkthrough of your selected design, interiors and finishes. {walkthroughQualification}</p> : null}
+        {isPrimary && !isPreviewOnly && !isComingSoon && !firstNationsDesign && activePlannerContext?.audience !== "first-nations" ? <p data-home-walkthrough-invitation className="mb-6 text-sm leading-7 text-white/60"><span className="font-medium text-white/84">Experience your home before it&apos;s built.</span> Explore an optional personalized architectural walkthrough of your selected design, interiors and finishes. {walkthroughQualification}</p> : null}
         {isPrimary && !isPreviewOnly && !isComingSoon && reviewHref && !activePlannerContext ? <Link href={reviewHref} className="mb-6 inline-flex min-h-11 items-center gap-3 border-b border-white/30 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/78 hover:text-white">Request a Project Review without a Look Book <ArrowRight aria-hidden="true" className="size-4" /></Link> : null}
         {appearance === "editorial" && requiredChapterCount ? <p className="mb-6 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#d5c29f]">{requiredChapterCount} required design chapters</p> : null}
         {appearance === "editorial" && areaScope === "combined-residences" && pricingSquareFeet ? <p className="mb-6 text-sm leading-7 text-white/80">Combined model area: {pricingSquareFeet.toLocaleString("en-CA")} sq. ft. Select each residence’s interior tier independently in the existing Look Book.</p> : null}

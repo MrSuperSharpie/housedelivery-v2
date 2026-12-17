@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { firstNationsPlannerCatalog } from "@/data/first-nations-planner";
+import { firstNationsDesigns } from "@/lib/first-nations-designs";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
@@ -363,7 +365,31 @@ test("12 homes persist as three unique factory design outputs with real Look Boo
   );
 });
 
-test("mixed portfolios and unfinished design groups survive handoff as planning selections", () => {
+test("First Nations requires one valid Look Book per group and rechecks edits", () => {
+  const project = testNationThreeProject();
+  const [line, ...others] = project.portfolio;
+  const group = line.designVariations[0];
+  const check = (variation: PlannerDesignVariation) => firstNationsDesigns(
+    [{ ...line, designVariations: [variation] }, ...others], firstNationsPlannerCatalog,
+  );
+  assert.equal(check(group).blocked, false);
+  assert.equal(check({ ...group, status: "draft" }).blocked, true);
+  assert.equal(check({ ...group, inclusionTier: "signature" }).blocked, true);
+  assert.equal(check({ ...group, configuration: undefined }).blocked, true);
+  assert.equal(check({ ...group, configuration: { ...group.configuration!, inclusionSelections: {} } }).blocked, true);
+  assert.equal(check({ ...group, configuration: { ...group.configuration!, lookBookPersonalization: null } }).blocked, true);
+  assert.equal(check({ ...group, configuration: { ...group.configuration!, homeId: "solace" } }).blocked, true);
+  const shared = { ...line, quantity: 3, designVariations: [{ ...group, assignedQuantity: 3 }] };
+  const result = firstNationsDesigns([shared], firstNationsPlannerCatalog);
+  assert.equal(result.total, 1);
+  assert.equal(result.blocked, false);
+  const split = { ...shared, designVariations: [
+    { ...group, assignedQuantity: 2 }, createPlannerDesignVariation(line.id, 1, 1),
+  ] };
+  assert.equal(firstNationsDesigns([split], firstNationsPlannerCatalog).outstanding.size, 1);
+});
+
+test("mixed portfolios keep planning-only selections but reject unfinished configurable groups", () => {
   const base = realisticProject();
   const [langley, solace] = base.portfolio;
   const catalogue = { id: "fourplex-line", modelId: "catalogue:bc-fourplex-1", quantity: 2, phase: "phase-2", designVariations: [] } as const;
@@ -371,7 +397,7 @@ test("mixed portfolios and unfinished design groups survive handoff as planning 
   const pendingSolace = { ...solace, designVariations: [createPlannerDesignVariation(solace.id, solace.quantity)] };
   const state = {
     ...base,
-    portfolio: [langley, pendingSolace, catalogue, carriage],
+    portfolio: [langley, catalogue, carriage],
     refinement: { ...base.refinement, communityWorkforceCapacity: ["workforce-training-interest"] },
   } satisfies PlannerState;
   const contact = { firstName: "Sky", lastName: "Example", email: "sky@example.test" };
@@ -385,18 +411,21 @@ test("mixed portfolios and unfinished design groups survive handoff as planning 
     opportunityReportUrl: "https://preview.example.test/internal/report",
     opportunityReportPdfUrl: "https://preview.example.test/internal/report/pdf",
   });
-  assert.match(email, /Total homes: 23/);
+  assert.match(email, /Total homes: 21/);
   assert.match(email, /8 planning selections/);
   assert.match(email, /3 planning selections/);
-  assert.match(email, /2 planning selections/);
+  assert.throws(() => parsePlannerProjectHandoff({
+    ...input,
+    plannerRecord: { ...state, portfolio: [...state.portfolio, pendingSolace] },
+  }), /Solace.*current Look Book/);
   assert.match(email, /Interested in project-based assembly training/);
 
   const planningOnly = parsePlannerProjectHandoff({
     ...input,
-    plannerRecord: { ...state, portfolio: [catalogue, pendingSolace, carriage] },
+    plannerRecord: { ...state, portfolio: [catalogue, carriage] },
   });
   assert.deepEqual(planningOnly.packages, []);
-  assert.equal(planningOnly.state.portfolio.length, 3);
+  assert.equal(planningOnly.state.portfolio.length, 2);
 
   assert.throws(() => parsePlannerProjectHandoff({
     ...input,
@@ -435,8 +464,9 @@ test("House Delivery email contains every human-readable design package and the 
       assert.ok(email.includes(selection.optionName));
     }
   }
-  assert.match(email, /HOUSE DELIVERY REVIEW[\s\S]*LOU PREPARATION[\s\S]*SEPARATE DESIGN DEVELOPMENT AUTHORIZATION[\s\S]*PAYMENT CLEARANCE[\s\S]*EXPLICIT HOUSE DELIVERY FACTORY RELEASE[\s\S]*FACTORY VIRTUAL WALKTHROUGH[\s\S]*FINAL \/ REFINED PROJECT PRICING/);
+  assert.match(email, /HOUSE DELIVERY REVIEW[\s\S]*LOU PREPARATION[\s\S]*SEPARATE DESIGN DEVELOPMENT AUTHORIZATION[\s\S]*PAYMENT CLEARANCE[\s\S]*EXPLICIT HOUSE DELIVERY FACTORY RELEASE[\s\S]*SPECIFICATION DEVELOPMENT[\s\S]*FINAL \/ REFINED PROJECT PRICING/);
   assert.match(email, /does not create an LOU, authorize or charge design-development work/);
+  assert.doesNotMatch(email, /walkthrough/i);
   assert.doesNotMatch(email, /\$500/);
   assert.doesNotMatch(email, /kitchen-look-feel-premium-1/);
 });

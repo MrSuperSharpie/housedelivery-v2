@@ -156,7 +156,7 @@ export function SubmittedOpportunityReport({
       <ReportSection number="04" title="Design direction">
         <p className="mb-6 max-w-4xl text-sm leading-6 text-black/58">
           {project.designPackages.length
-            ? `${project.designPackages.length} completed ${project.designPackages.length === 1 ? "Design Group" : "Design Groups"}. Each Look Book establishes the preliminary design direction for its assigned homes. Following House Delivery review and the appropriate project authorization, these selections can inform factory design development, virtual walkthrough preparation and specification review.`
+            ? `${project.designPackages.length} completed ${project.designPackages.length === 1 ? "Design Group" : "Design Groups"}. Each Look Book establishes the preliminary design direction for its assigned homes. Following House Delivery review and the appropriate project authorization, these selections can inform factory design development and specification review.`
             : "This portfolio was submitted for planning review. No completed Look Books are attached."}
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -169,7 +169,7 @@ export function SubmittedOpportunityReport({
           ))}
         </div>
         <p className="mt-7 max-w-4xl border-t border-black/16 pt-5 text-xs leading-5 text-black/52">
-          Factory design-development and virtual walkthrough services are a separate paid next-stage service and are not included simply by completing this Opportunity Report. No fee is due unless it is separately disclosed and authorized.
+          Factory design development is a separate paid service and is not included simply by completing this Opportunity Report. No fee is due unless it is separately disclosed and authorized.
         </p>
       </ReportSection>
 
@@ -249,7 +249,7 @@ export function SubmittedOpportunityReport({
       <footer className="mt-14 bg-[#0b0c10] p-6 text-white sm:p-9">
         <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-white/45">Next pathway</p>
         <p className="mt-5 text-xl font-medium leading-8 tracking-[-0.025em]">
-          House Delivery Review → LOU → Separate Design Development Authorization → Factory Virtual Walkthrough &amp; Specification Development → Final / Refined Project Pricing → Definitive Agreement
+          House Delivery Review → LOU → Separate Design Development Authorization → Specification Development → Final / Refined Project Pricing → Definitive Agreement
         </p>
         <p className="mt-7 max-w-4xl text-xs leading-5 text-white/48">
           This preliminary report is for early opportunity planning only. It is not a quotation, funding decision, technical approval, permit opinion or commitment to deliver.

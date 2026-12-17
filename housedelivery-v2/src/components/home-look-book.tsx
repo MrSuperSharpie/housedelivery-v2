@@ -1439,14 +1439,19 @@ export function HomeLookBook({
                 : "This personal Look Book carries your selected design language into House Delivery review, product confirmation and the project-specific visualization stage."}
             </p>
             <div className="mt-14 grid border-t border-white/20 lg:grid-cols-3">
-              {lookBook.nextStageSteps.map((step, index) => (
-                <article key={step.title} className="border-b border-white/16 py-6 lg:border-r lg:px-7 lg:first:pl-0 lg:last:border-r-0">
-                  <p className="font-mono text-[8px] tracking-[0.16em] text-white/38">{String(index + 1).padStart(2, "0")}</p>
-                  <h4 className="mt-6 text-lg font-medium uppercase tracking-[-0.03em] text-white/84">{step.title}</h4>
-                  <p className="mt-4 text-[11px] leading-6 text-white/48">{projectNextStepDescription(step)}</p>
-                  {step.title === "Project-Specific Visualization" ? <p className="mt-2 text-[9px] leading-4 text-white/48">{walkthroughQualification}</p> : null}
-                </article>
-              ))}
+              {lookBook.nextStageSteps.map((item, index) => {
+                const step = firstNationsBook && item.title === "Project-Specific Visualization"
+                  ? { title: "Specification Development", description: "Following project review and separate written authorization, the design brief can guide detailed specifications and refined pricing." }
+                  : item;
+                return (
+                  <article key={step.title} className="border-b border-white/16 py-6 lg:border-r lg:px-7 lg:first:pl-0 lg:last:border-r-0">
+                    <p className="font-mono text-[8px] tracking-[0.16em] text-white/38">{String(index + 1).padStart(2, "0")}</p>
+                    <h4 className="mt-6 text-lg font-medium uppercase tracking-[-0.03em] text-white/84">{step.title}</h4>
+                    <p className="mt-4 text-[11px] leading-6 text-white/48">{projectNextStepDescription(step)}</p>
+                    {step.title === "Project-Specific Visualization" ? <p className="mt-2 text-[9px] leading-4 text-white/48">{walkthroughQualification}</p> : null}
+                  </article>
+                );
+              })}
             </div>
             <div data-look-book-project-invitation className="mt-7 border-t border-white/18 pt-5">
               <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-white/52">Your next chapter / Let&apos;s begin</p>

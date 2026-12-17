@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { FirstNationsExteriorDirectionCard } from "@/components/first-nations-exterior-direction-card";
 import { PlannerTierComparison } from "@/components/planner-tier-comparison";
@@ -23,6 +23,7 @@ import {
 } from "@/data/first-nations-cultural-design";
 import { isHomeInclusionLevel } from "@/data/home-configurator";
 import { trackAnalyticsEvent } from "@/lib/analytics";
+import { firstNationsDesigns } from "@/lib/first-nations-designs";
 import { cn } from "@/lib/cn";
 import { parseConfigurationId } from "@/lib/lookbook/configuration-id";
 import { parseProjectLookBookAccess } from "@/lib/lookbook/paths";
@@ -159,7 +160,14 @@ function ensureOpportunityReportReference(state: PlannerState) {
       };
 }
 
-function preparePlannerStateForStep(state: PlannerState) {
+function preparePlannerStateForStep(state: PlannerState, catalog: readonly PlannerCatalogItem[]) {
+  // Apply the same limit to restored drafts, Studio returns and every navigation action.
+  if (state.audience === "first-nations" && state.step > 2) {
+    const limit = !state.portfolio.length ? 1 : firstNationsDesigns(state.portfolio, catalog).blocked ? 2 : state.step;
+    if (limit < state.step) {
+      return { ...state, step: limit, furthestStep: Math.max(state.step, state.furthestStep ?? 0) };
+    }
+  }
   const withProjectId = state.step > 0 ? ensurePlannerProjectId(state) : state;
   const opportunityReportStep = state.audience === "first-nations" ? 6 : 7;
   return withProjectId.step >= opportunityReportStep
@@ -285,8 +293,11 @@ function audienceContextLabel(key: string) {
 }
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
+  const firstNations = useContext(FirstNationsPresentation);
   return (
-    <span className="mb-3 block text-[9px] font-semibold uppercase tracking-[0.18em] text-black/48">
+    <span className={firstNations
+        ? "mb-2 block text-sm font-medium text-black/75"
+        : "mb-3 block text-[9px] font-semibold uppercase tracking-[0.18em] text-black/48"}>
       {children}
     </span>
   );
@@ -508,6 +519,8 @@ function SharedPlannerHomeActions({
   );
 }
 
+const FirstNationsPresentation = createContext(false);
+
 function StepHeader({
   eyebrow,
   title,
@@ -517,16 +530,25 @@ function StepHeader({
   title: string;
   intro: string;
 }) {
+  const firstNations = useContext(FirstNationsPresentation);
   return (
-    <header className="grid gap-8 border-t border-black/16 pt-6 lg:grid-cols-[0.34fr_1fr] lg:gap-16">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-black/42">
+    <header className={firstNations
+        ? "grid gap-3 lg:grid-cols-[0.3fr_1fr] lg:gap-10"
+        : "grid gap-8 border-t border-black/16 pt-6 lg:grid-cols-[0.34fr_1fr] lg:gap-16"}>
+      <p className={firstNations
+        ? "text-[11px] font-semibold uppercase tracking-[0.14em] text-black/60"
+        : "text-[9px] font-semibold uppercase tracking-[0.2em] text-black/42"}>
         {eyebrow}
       </p>
       <div>
-        <h2 className="max-w-5xl text-[clamp(2.8rem,6vw,6.4rem)] font-medium leading-[0.86] tracking-[-0.07em] text-black/90">
+        <h2 className={firstNations
+        ? "max-w-5xl text-[clamp(2rem,4vw,3.8rem)] font-medium leading-[1.05] tracking-[-0.045em] text-balance text-black/90"
+        : "max-w-5xl text-[clamp(2.8rem,6vw,6.4rem)] font-medium leading-[0.86] tracking-[-0.07em] text-black/90"}>
           {title}
         </h2>
-        <p className="mt-7 max-w-2xl text-base leading-7 text-black/58 sm:text-lg sm:leading-8">
+        <p className={firstNations
+        ? "mt-4 max-w-2xl text-base leading-7 text-black/70"
+        : "mt-7 max-w-2xl text-base leading-7 text-black/58 sm:text-lg sm:leading-8"}>
           {intro}
         </p>
       </div>
@@ -546,9 +568,9 @@ function StartStep({
       <StepHeader
         eyebrow="01 / Define housing need"
         title="What housing does your community need?"
-        intro="Start with what you know today. You can refine this later."
+        intro="Enter your community, location and approximate number of homes. Other details can wait."
       />
-      <div className="mt-16 grid border-l border-t border-black/16 sm:grid-cols-2">
+      <div className="mt-8 grid border-l border-t border-black/16 sm:grid-cols-2">
         <label className="border-b border-r border-black/16 p-5 sm:p-7">
           <FieldLabel>Community / Nation</FieldLabel>
           <input
@@ -883,7 +905,9 @@ function PortfolioStep({
       <StepHeader
         eyebrow="02 / Select homes"
         title="Choose the homes for this project."
-        intro="Add the home models and quantities you want to explore. You can change them later."
+        intro={state.audience === "first-nations"
+          ? "Choose at least one design. For multiplexes, enter the number of buildings. The total includes the homes in each building."
+          : "Add the home models and quantities you want to explore. You can change them later."}
       />
 
       <div className="mt-14 grid gap-5 border-y border-black/16 py-7 sm:grid-cols-3">
@@ -1103,6 +1127,9 @@ function PortfolioStep({
                 >
                   View Details
                 </button>
+                {!item.designChapters.length || !item.buildMyHref ? (
+                  <p className="mt-3 text-sm text-black/70">Planning only · No Design Studio or Look Book for this model.</p>
+                ) : null}
                 {getSelectedHomeCount(item) > 0 ? (
                   <div
                     role="status"
@@ -1375,22 +1402,29 @@ function DesignStep({
   setState,
   catalog,
   returnNotice,
+  requirements,
   onContinue,
 }: {
   state: PlannerState;
   setState: React.Dispatch<React.SetStateAction<PlannerState>>;
   catalog: readonly PlannerCatalogItem[];
   returnNotice?: string;
+  requirements?: ReturnType<typeof firstNationsDesigns>;
   onContinue: () => void;
 }) {
   const summary = getPortfolioSummary(state.portfolio, catalog);
-  const designLines = summary.lines.filter(({ model }) => model.designChapters.length > 0);
-  const progress = getPlannerDesignProgress(state.portfolio, catalog);
+  const designLines = summary.lines.filter(({ model }) => model.designChapters.length > 0 && (!requirements || model.buildMyHref));
+  const progress = requirements ? {
+    completedDesigns: requirements.total - requirements.outstanding.size,
+    remainingDesignGroups: requirements.outstanding.size,
+  } : getPlannerDesignProgress(state.portfolio, catalog);
+  const needsDesign = (variation: PlannerDesignVariation) =>
+    requirements ? requirements.outstanding.has(variation.id) : variation.status !== "complete";
   const nextDesign = designLines
     .flatMap(({ line, model }) =>
       line.designVariations.map((variation) => ({ line, model, variation })),
     )
-    .find(({ variation }) => variation.status !== "complete");
+    .find(({ variation }) => needsDesign(variation));
 
   const requiresTier = usesPlannerInclusionTier(state.audience);
   const nextDesignNeedsTier = requiresTier && !nextDesign?.variation.inclusionTier;
@@ -1406,20 +1440,67 @@ function DesignStep({
     <div id="planner-design-center" className="scroll-mt-28">
       <StepHeader
         eyebrow={state.audience === "first-nations" ? "03 / Design project homes" : "05 / House Delivery design direction"}
-        title={state.audience === "first-nations" ? "Design each home type." : "Design each home type."}
-        intro={state.audience === "first-nations" ? "Create one Look Book for each home type. Add another Design Group only when some homes need a different direction." : "Create one Look Book for each home type. Add another Design Group only when some homes need a different direction."}
+        title="Design each home type."
+        intro={requirements ? "Complete each configurable design group and save its Look Book before Readiness. Identical homes can share one design. Add a group only for different finishes." : "Create one Look Book for each home type. Add another Design Group only when some homes need a different direction."}
       />
       {returnNotice ? (
         <div role="status" className="mt-10 border border-black bg-black p-5 text-white sm:p-6">
           <p className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.16em]"><Check aria-hidden="true" className="size-4" />{returnNotice}</p>
         </div>
       ) : null}
+      {requirements && (
+        <div id="planner-design-requirements" className="mt-7 scroll-mt-56 text-sm leading-6">
+          {requirements.planningOnly.length > 0 && (
+            <p className="border-l-2 border-[#8c7042] pl-4">
+              <strong>Planning only · {requirements.planningOnly.join(", ")}.</strong>{" "}
+              These models have no Design Studio or Look Book. They stay in the project for review and do not count as completed designs.
+            </p>
+          )}
+          {requirements.unavailable.map((id) => (
+            <div key={id} className="mt-3">
+              This selection needs to be replaced before continuing: {state.portfolio.find((line) => line.id === id)?.modelId}.{" "}
+              <button type="button" className="underline" onClick={() => setState((current) => ({
+                ...current, step: 1, portfolio: current.portfolio.filter((line) => line.id !== id),
+              }))}>Remove this selection and choose homes</button>
+            </div>
+          ))}
+          {requirements.outstanding.size > 0 && (
+            <div className="border-y border-black/20 py-5">
+              <p role="status" className="text-base font-medium">
+                {requirements.outstanding.size} {requirements.outstanding.size === 1 ? "design needs" : "designs need"} a saved Look Book.
+              </p>
+              <p className="mt-1">Choose a tier, confirm each chapter in the Design Studio, then save the Look Book and return here.</p>
+              <ul className="mt-4 grid gap-3">
+                {designLines.map(({ model, line }) => line.designVariations.filter(needsDesign).map((variation) => {
+                  const session = getPlannerDesignSession(state.audience, state.projectId, state.community, line, model, variation);
+                  return (
+                    <li key={variation.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{model.name} · {variation.label} · {plannerPhaseLabels[line.phase]}</span>
+                      {session.inclusionTier ? (
+                        <PlannerLink href={buildPlannerDesignHref(model.buildMyHref!, session)} newTab={false}>
+                          Complete design<span className="sr-only"> for {model.name}, {variation.label}, {plannerPhaseLabels[line.phase]}</span>
+                        </PlannerLink>
+                      ) : (
+                        <button type="button" className="min-h-11 border border-black/30 px-4 font-medium" onClick={() => {
+                          const tier = document.getElementById(`planner-inclusion-tier-${variation.id}`);
+                          tier?.scrollIntoView({ block: "center" });
+                          tier?.focus({ preventScroll: true });
+                        }}>Choose inclusion tier<span className="sr-only"> for {model.name}, {variation.label}, {plannerPhaseLabels[line.phase]}</span></button>
+                      )}
+                    </li>
+                  );
+                }))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
       {designLines.length ? (
         <div className="mt-8 flex flex-col gap-5 border-y border-black/16 py-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm leading-6 text-black/58">
             {progress.completedDesigns} design {progress.completedDesigns === 1 ? "group" : "groups"} completed · {progress.remainingDesignGroups} remaining
           </p>
-          {nextDesign ? (
+          {requirements?.blocked ? null : nextDesign ? (
             <div className="sm:text-right">
               <PlannerLink
                 href={nextDesignNeedsTier
@@ -1490,15 +1571,15 @@ function DesignStep({
                       <section
                         key={variation.id}
                         id={`planner-design-${variation.id}`}
-                        className="scroll-mt-28 border border-black/16 p-5 sm:p-6"
+                        className={requirements ? "scroll-mt-56 border border-black/16 p-5 sm:p-6" : "scroll-mt-28 border border-black/16 p-5 sm:p-6"}
                       >
                         <div className="flex items-start justify-between gap-5">
                           <div>
                             <p className="text-[9px] font-semibold uppercase tracking-[0.17em] text-black/42">Design Group</p>
                             <h4 className="mt-2 text-2xl font-medium tracking-[-0.04em]">{variation.projectDesignName ?? `${getPlannerHomeName(model.name)} — ${variation.label}`}</h4>
                           </div>
-                          <span className={cn("px-3 py-2 text-[8px] font-semibold uppercase tracking-[0.14em]", variation.status === "complete" ? "bg-black text-white" : "border border-black/18 text-black/46")}>
-                            {variation.status === "complete" ? "Complete" : "Not complete"}
+                          <span className={cn("px-3 py-2 text-[8px] font-semibold uppercase tracking-[0.14em]", !needsDesign(variation) ? "bg-black text-white" : "border border-black/18 text-black/46")}>
+                            {!needsDesign(variation) ? "Complete" : "Not complete"}
                           </span>
                         </div>
                         {line.designVariations.length > 1 ? (
@@ -1606,7 +1687,7 @@ function DesignStep({
                                   {variation.lookBookConfigurationId ? <PlannerLink href={document.pdfHref} newTab>Download PDF</PlannerLink> : null}
                                 </>
                               ) : null}
-                              {buildHref ? <PlannerLink href={buildHref} newTab={false}>Edit Design</PlannerLink> : null}
+                              {buildHref ? <PlannerLink href={buildHref} newTab={false}>{needsDesign(variation) ? "Complete design" : "Edit Design"}</PlannerLink> : null}
                             </>
                           ) : (
                             <>
@@ -1631,7 +1712,7 @@ function DesignStep({
             );
           })}
         </div>
-      ) : (
+      ) : requirements ? null : (
         <div className="mt-16 border-y border-black/16 py-12">
           <h3 className="text-2xl font-medium tracking-[-0.04em]">Design direction follows project review.</h3>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-black/52">The current portfolio does not include a home with an approved Visual Guide. Design requirements can still be carried in the project notes without borrowing another home’s boards.</p>
@@ -2760,8 +2841,9 @@ function OpportunityReport({
                 <p className="mt-3 max-w-4xl border-t border-black/16 pt-3 text-[8px] leading-4 text-black/44">
                   Optional Design Development is available following project
                   review. Scope and pricing will be discussed before any work
-                  is authorized. Factory design-development and virtual
-                  walkthrough services remain separate from this report.
+                  is authorized. {state.audience === "first-nations"
+                    ? "Specification development requires separate authorization."
+                    : "Factory design-development and virtual walkthrough services remain separate from this report."}
                 </p>
               ) : null}
             </section>
@@ -2934,7 +3016,7 @@ function OpportunityReport({
                 "House Delivery project review",
                 "Letter of Understanding, if agreed",
                 "Optional Design Development, with separate authorization",
-                "Factory walkthrough and specification development, if authorized",
+                ...(state.audience === "first-nations" ? [] : ["Factory walkthrough and specification development, if authorized"]),
                 "Final or refined project pricing",
                 "Definitive agreement, if agreed",
               ].map((step, index) => (
@@ -3067,8 +3149,8 @@ function SubmittedProjectJourney({
     ["House Delivery Review", "Current", "House Delivery checks the submitted project, readiness information and completed design packages."],
     ["Letter of Understanding", "Next", "An authorized Nation representative reviews the preliminary project basis before any separate paid design work."],
     ["Design Development", "Separate authorization", "Each unique Design Group is one potential factory design-development output. Any fee remains to be configured, disclosed and separately authorized."],
-    ["Virtual Walkthrough", "After payment + release", "Only after the LOU, separate authorization, payment clearance and explicit House Delivery release can a design package move to factory development."],
-    ["Final Pricing", "After factory development", "House Delivery refines project pricing after sufficient project-specific walkthrough and specification development."],
+    ["Specification Development", "After payment + release", "Only after the LOU, separate authorization, payment clearance and explicit House Delivery release can a design package move to factory development."],
+    ["Final Pricing", "After factory development", "House Delivery refines project pricing once the project specifications are sufficiently detailed."],
   ] as const;
 
   return (
@@ -3097,7 +3179,7 @@ function SubmittedProjectJourney({
               Each completed Look Book establishes the design direction for the homes assigned to its group. Following House Delivery&apos;s project review and an agreed Letter of Understanding, the selected materials, finishes and design direction can move into factory design development.
             </p>
             <p className="mt-4 max-w-4xl text-sm leading-6 text-black/58">
-              The factory then uses the approved design brief to prepare the project-specific virtual walkthrough and refine specifications required for final pricing. Factory design-development and virtual walkthrough services are a separate paid next-stage service. Any fee will be disclosed and authorized before that work begins.
+              The approved design brief guides the specifications required for final pricing. Factory design development is a separate paid service. Any fee will be disclosed and authorized before that work begins.
             </p>
           </section>
 
@@ -3183,6 +3265,10 @@ function ProjectReviewStep({
   async function submitProjectReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submissionInFlight.current) return;
+    if (isFirstNations && firstNationsDesigns(state.portfolio, catalog).blocked) {
+      setState((current) => ({ ...current, step: 2 }));
+      return;
+    }
 
     submissionInFlight.current = true;
     setSubmitting(true);
@@ -3514,6 +3600,7 @@ export function FirstNationsProjectPlanner({
         ) {
           const returnedState = preparePlannerStateForStep(
             applyPlannerDesignReturn(restored, returned),
+            catalog,
           );
           const portfolio = returnedState.portfolio;
           window.localStorage.setItem(
@@ -3526,17 +3613,21 @@ export function FirstNationsProjectPlanner({
               .filter((model) => model.designChapters.length > 0)
               .map((model) => model.id),
           );
+          const pending = initialAudience === "first-nations"
+            ? firstNationsDesigns(portfolio, catalog).outstanding
+            : undefined;
           const nextDesign = portfolio
             .filter((line) => configurableModelIds.has(line.modelId))
             .flatMap((line) =>
               line.designVariations.map((variation) => ({ line, variation })),
             )
-            .find(({ variation }) => variation.status !== "complete");
+            .find(({ variation }) => pending ? pending.has(variation.id) : variation.status !== "complete");
           const nextHome = nextDesign
             ? catalog.find((model) => model.id === nextDesign.line.modelId)
             : undefined;
           setReturnNotice(
-            `${returned.homeName} — ${returned.designLabel} is saved and assigned to ${returned.assignedQuantity} ${returned.assignedQuantity === 1 ? "home" : "homes"}.${nextHome ? ` Next: ${getPlannerHomeName(nextHome.name)} — ${nextDesign?.variation.label}.` : " All project design groups are complete."}`,
+            pending?.has(returned.variationId) ? "Your design still needs a complete Look Book. Review the outstanding designs below." :
+            `${returned.homeName} — ${returned.designLabel} is saved and assigned to ${returned.assignedQuantity} ${returned.assignedQuantity === 1 ? "home" : "homes"}.${nextHome ? ` Next: ${getPlannerHomeName(nextHome.name)} — ${nextDesign?.variation.label}.` : pending ? "" : " All project design groups are complete."}`,
           );
           window.localStorage.removeItem(returnKey);
           window.requestAnimationFrame(() => {
@@ -3547,7 +3638,7 @@ export function FirstNationsProjectPlanner({
               ?.scrollIntoView({ behavior: "smooth", block: "center" });
           });
         } else if (restored) {
-          setState(preparePlannerStateForStep(restored));
+          setState(preparePlannerStateForStep(restored, catalog));
         }
       } catch {
         // A malformed local draft should never block a new planning session.
@@ -3580,32 +3671,39 @@ export function FirstNationsProjectPlanner({
     ? (state.contact.email || state.reviewStatus === "submitted" ? reviewStep : reviewStep - 1)
     : 0;
   const furthestStep = Math.max(state.step, state.furthestStep ?? legacyProgress);
+  const isFirstNationsProject = state.audience === "first-nations";
+  const designs = useMemo(
+    () => isFirstNationsProject ? firstNationsDesigns(state.portfolio, catalog) : undefined,
+    [isFirstNationsProject, state.portfolio, catalog],
+  );
+  const designBlocked = state.step === 2 && designs?.blocked;
   const lastAvailableStep = !hasProjectDetails ? 0
-    : !state.portfolio.length ? Math.min(furthestStep, 1) : furthestStep;
-  const canContinue = hasProjectDetails && (state.step === 0 || state.portfolio.length > 0);
+    : !state.portfolio.length ? Math.min(furthestStep, 1)
+    : designs?.blocked ? Math.min(furthestStep, 2) : furthestStep;
+  const canContinue = !designBlocked && hasProjectDetails && (state.step === 0 || state.portfolio.length > 0);
   const atReview = state.step === reviewStep;
   const onFirstNationsReport = state.audience === "first-nations" && state.step === reviewStep - 1;
   const returningToReview = !atReview && !onFirstNationsReport && lastAvailableStep === reviewStep;
 
   function goToStep(step: number, focusTargetId?: string) {
+    if (isFirstNationsProject) setReturnNotice(undefined);
     setState((current) => {
       const nextState = {
         ...current,
         step: Math.min(Math.max(step, 0), reviewStep),
         furthestStep: Math.max(furthestStep, Math.min(step, reviewStep)),
       };
-      return preparePlannerStateForStep(nextState);
+      return preparePlannerStateForStep(nextState, catalog);
     });
     window.requestAnimationFrame(() => {
       const target = document.getElementById(
         focusTargetId ?? "planner-workspace",
       );
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-      if (focusTargetId) target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: isFirstNationsProject ? "instant" : "smooth", block: "start" });
+      if (isFirstNationsProject || focusTargetId) target?.focus({ preventScroll: true });
     });
   }
 
-  const isFirstNationsProject = state.audience === "first-nations";
   function handleStickyAction() {
     if (atReview) {
       const contact = document.getElementById("planner-review-contact");
@@ -3665,63 +3763,135 @@ export function FirstNationsProjectPlanner({
   }
 
   return (
-    <section id="planner-workspace" className="planner-shell scroll-mt-24 bg-[#edeae2] text-black">
-      <div className="planner-screen-only border-y border-black/14 bg-[#e5e1d7] px-5 sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1504px] items-center gap-2 overflow-x-auto py-4" aria-label="Planner progress">
-          {steps.map((step, index) => (
-            <button key={step.label} type="button" onClick={() => goToStep(index)} disabled={index > lastAvailableStep} aria-current={index === state.step ? "step" : undefined} className={cn("flex min-w-max items-center gap-3 border px-4 py-3 text-left transition-colors", index === state.step ? "border-black bg-black text-white" : index <= lastAvailableStep ? unselectedControlClassName : "cursor-not-allowed border-black/10 text-black/25")}>
-              <span className="font-mono text-[8px]">{String(index + 1).padStart(2, "0")}</span><span className="text-[9px] font-semibold uppercase tracking-[0.14em]">{step.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="planner-screen-only sticky top-[4.5rem] z-30 border-b border-black/14 bg-[#edeae2]/95 px-5 py-4 backdrop-blur sm:px-8 lg:px-12">
-        <div className="mx-auto flex max-w-[1504px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-          <div>
-            <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/42">
-              Your Project{state.projectId ? ` / ${state.projectId}` : ""}
-            </p>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-black/72">
-              {projectSummary.totalHomes} {projectSummary.totalHomes === 1 ? "home" : "homes"} · {projectSummary.modelCount} {projectSummary.modelCount === 1 ? "model" : "models"}
-            </p>
+    <section
+      id="planner-workspace"
+      tabIndex={isFirstNationsProject ? -1 : undefined}
+      aria-label={isFirstNationsProject ? `Step ${state.step + 1} of ${steps.length}. ${steps[state.step].label}` : undefined}
+      className={isFirstNationsProject
+        ? "planner-shell scroll-mt-[76px] bg-[#edeae2] text-black outline-none"
+        : "planner-shell scroll-mt-24 bg-[#edeae2] text-black"}
+    >
+      {isFirstNationsProject ? (
+        <>
+          <div className="planner-screen-only border-b border-black/15 px-5 sm:px-8 lg:px-12">
+            <nav aria-label="Planner progress" className="mx-auto flex max-w-[1504px]">
+              {steps.map((step, index) => (
+                <button
+                  key={step.label}
+                  type="button"
+                  onClick={() => goToStep(index)}
+                  disabled={index > lastAvailableStep}
+                  aria-current={index === state.step ? "step" : undefined}
+                  className={cn(
+                    "flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 border-t-[3px] px-1 py-2 text-xs font-medium transition-colors lg:min-h-16",
+                    index === state.step ? "border-[#8c7042] bg-[#151613] text-white"
+                      : index <= lastAvailableStep ? "border-[#8c7042] text-black/80 hover:bg-black/10"
+                      : "cursor-default border-transparent text-black/60",
+                  )}
+                >
+                  <span className="font-mono">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="sr-only lg:not-sr-only lg:text-left">{step.label}</span>
+                </button>
+              ))}
+            </nav>
           </div>
-          <button
-            type="button"
-            onClick={handleStickyAction}
-            disabled={!canContinue}
-            data-continue-project
-            className="inline-flex min-h-12 shrink-0 items-center justify-between gap-5 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-black/78 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-black/25"
-          >
-            {returningToReview ? "Return to Project Review" : stickyActionLabel} <ArrowRight aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
-      </div>
 
-      <div className="mx-auto max-w-[1504px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-28">
-        {state.step === 0 && state.audience === "first-nations" ? <StartStep state={state} update={(patch) => setState((current) => ({ ...current, ...patch }))} /> : null}
-        {state.step === 0 && state.audience !== "first-nations" ? <AudienceStartStep state={state} setState={setState} /> : null}
-        {state.step === 1 ? <PortfolioStep state={state} setState={setState} catalog={catalog} onContinueToDesign={() => goToStep(isFirstNationsProject ? 2 : 4)} /> : null}
-        {isFirstNationsProject && state.step === 2 ? <DesignStep state={state} setState={setState} catalog={catalog} returnNotice={returnNotice} onContinue={() => goToStep(3)} /> : null}
-        {isFirstNationsProject && state.step === 3 ? <FirstNationsProjectReadinessStep state={state} setState={setState} catalog={catalog} /> : null}
-        {isFirstNationsProject && state.step === 4 ? <FundingStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} /> : null}
-        {isFirstNationsProject && state.step === 5 ? <FirstNationsProjectReviewSummary state={state} catalog={catalog} onEditHomes={() => goToStep(1)} onEditDesigns={() => goToStep(2)} onEditReadiness={() => goToStep(3)} /> : null}
-        {isFirstNationsProject && state.step === 6 ? <OpportunityReport state={state} onBeginReview={() => goToStep(7)} onEditProject={() => goToStep(1)} onPrevious={() => goToStep(5)} onReset={resetPlanner} catalog={catalog} corridors={fundingCorridors} /> : null}
-        {isFirstNationsProject && state.step === 7 ? <ProjectReviewStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} onViewReport={() => goToStep(6, "planner-opportunity-report")} onEditProject={() => goToStep(1)} onEditReadiness={() => goToStep(3)} /> : null}
-        {!isFirstNationsProject && state.step === 2 ? <EstimatePanel state={state} catalog={catalog} /> : null}
-        {!isFirstNationsProject && state.step === 3 ? <RefineStep state={state} setState={setState} /> : null}
-        {!isFirstNationsProject && state.step === 4 ? <DesignStep state={state} setState={setState} catalog={catalog} returnNotice={returnNotice} onContinue={() => goToStep(5)} /> : null}
-        {!isFirstNationsProject && state.step === 5 ? <FundingStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} /> : null}
-        {!isFirstNationsProject && state.step === 6 ? <ScaleReadinessStep state={state} catalog={catalog} /> : null}
-        {!isFirstNationsProject && state.step === 7 ? <OpportunityReport state={state} onBeginReview={() => goToStep(8)} onEditProject={() => goToStep(1)} onPrevious={() => goToStep(6)} onReset={resetPlanner} catalog={catalog} corridors={fundingCorridors} /> : null}
-        {!isFirstNationsProject && state.step === 8 ? <ProjectReviewStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} onViewReport={() => goToStep(7, "planner-opportunity-report")} onEditProject={() => goToStep(1)} onEditReadiness={() => goToStep(3)} /> : null}
+          <div className="planner-screen-only sticky top-[76px] z-30 border-b border-black/15 bg-[#edeae2] px-5 sm:px-8 lg:px-12 [@media(max-height:480px)]:static">
+            <div className="mx-auto flex max-w-[1504px] flex-wrap items-center justify-between gap-2 py-2 sm:gap-5 sm:py-3">
+              <div className="flex w-full flex-wrap items-center justify-between gap-x-3 text-xs sm:w-auto sm:flex-1 sm:text-sm">
+                <p className="font-medium">Step {state.step + 1} of {steps.length} · {steps[state.step].label}</p>
+                <p className="hidden text-xs text-black/60 xl:block">{state.projectId}</p>
+                <p role="status" className="text-black/70">
+                  {projectSummary.totalHomes} {projectSummary.totalHomes === 1 ? "home" : "homes"} · {projectSummary.modelCount} {projectSummary.modelCount === 1 ? "model" : "models"}
+                </p>
+              </div>
+              {state.step > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => goToStep(state.step - 1)}
+                  className="grid size-11 shrink-0 place-items-center border border-black/30 hover:bg-black/10"
+                  aria-label={`Back to ${steps[state.step - 1].label}`}
+                >
+                  <ArrowLeft aria-hidden="true" size={18} />
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleStickyAction}
+                disabled={!canContinue}
+                aria-describedby={designBlocked ? "planner-design-requirements" : undefined}
+                data-continue-project
+                className="inline-flex min-h-11 flex-1 items-center justify-between gap-2 bg-[#151613] px-3 text-left text-[13px] font-medium text-white hover:bg-black/80 disabled:cursor-not-allowed disabled:bg-black/10 disabled:text-black/60 sm:flex-none sm:gap-5 sm:px-5"
+              >
+                {returningToReview ? "Return to Project Review" : stickyActionLabel} <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+              </button>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="planner-screen-only border-y border-black/14 bg-[#e5e1d7] px-5 sm:px-8 lg:px-12">
+            <div className="mx-auto flex max-w-[1504px] items-center gap-2 overflow-x-auto py-4" aria-label="Planner progress">
+              {steps.map((step, index) => (
+                <button key={step.label} type="button" onClick={() => goToStep(index)} disabled={index > lastAvailableStep} aria-current={index === state.step ? "step" : undefined} className={cn("flex min-w-max items-center gap-3 border px-4 py-3 text-left transition-colors", index === state.step ? "border-black bg-black text-white" : index <= lastAvailableStep ? unselectedControlClassName : "cursor-not-allowed border-black/10 text-black/25")}>
+                  <span className="font-mono text-[8px]">{String(index + 1).padStart(2, "0")}</span><span className="text-[9px] font-semibold uppercase tracking-[0.14em]">{step.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
+          <div className="planner-screen-only sticky top-[4.5rem] z-30 border-b border-black/14 bg-[#edeae2]/95 px-5 py-4 backdrop-blur sm:px-8 lg:px-12">
+            <div className="mx-auto flex max-w-[1504px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+              <div>
+                <p className="text-[8px] font-semibold uppercase tracking-[0.18em] text-black/42">
+                  Your Project{state.projectId ? ` / ${state.projectId}` : ""}
+                </p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-black/72">
+                  {projectSummary.totalHomes} {projectSummary.totalHomes === 1 ? "home" : "homes"} · {projectSummary.modelCount} {projectSummary.modelCount === 1 ? "model" : "models"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleStickyAction}
+                disabled={!canContinue}
+                data-continue-project
+                className="inline-flex min-h-12 shrink-0 items-center justify-between gap-5 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-black/78 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-black/25"
+              >
+                {returningToReview ? "Return to Project Review" : stickyActionLabel} <ArrowRight aria-hidden="true" className="size-3.5" />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className={isFirstNationsProject
+        ? "mx-auto max-w-[1600px] px-5 py-9 sm:px-8 sm:py-12 lg:px-12 lg:py-14 [overflow-wrap:anywhere] [&_select]:h-12 [&_select]:text-base [&_input]:placeholder:text-black/65 [&_input]:scroll-mt-48 [&_select]:scroll-mt-48 [&_textarea]:scroll-mt-48"
+        : "mx-auto max-w-[1504px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12 lg:py-28"}>
+        <FirstNationsPresentation value={isFirstNationsProject}>
+          {state.step === 0 && state.audience === "first-nations" ? <StartStep state={state} update={(patch) => setState((current) => ({ ...current, ...patch }))} /> : null}
+          {state.step === 0 && state.audience !== "first-nations" ? <AudienceStartStep state={state} setState={setState} /> : null}
+          {state.step === 1 ? <PortfolioStep state={state} setState={setState} catalog={catalog} onContinueToDesign={() => goToStep(isFirstNationsProject ? 2 : 4)} /> : null}
+          {isFirstNationsProject && state.step === 2 ? <DesignStep state={state} setState={setState} catalog={catalog} returnNotice={returnNotice} requirements={designs} onContinue={() => goToStep(3)} /> : null}
+          {isFirstNationsProject && state.step === 3 ? <FirstNationsProjectReadinessStep state={state} setState={setState} catalog={catalog} /> : null}
+          {isFirstNationsProject && state.step === 4 ? <FundingStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} /> : null}
+          {isFirstNationsProject && state.step === 5 ? <FirstNationsProjectReviewSummary state={state} catalog={catalog} onEditHomes={() => goToStep(1)} onEditDesigns={() => goToStep(2)} onEditReadiness={() => goToStep(3)} /> : null}
+          {isFirstNationsProject && state.step === 6 ? <OpportunityReport state={state} onBeginReview={() => goToStep(7)} onEditProject={() => goToStep(1)} onPrevious={() => goToStep(5)} onReset={resetPlanner} catalog={catalog} corridors={fundingCorridors} /> : null}
+          {isFirstNationsProject && state.step === 7 ? <ProjectReviewStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} onViewReport={() => goToStep(6, "planner-opportunity-report")} onEditProject={() => goToStep(1)} onEditReadiness={() => goToStep(3)} /> : null}
+          {!isFirstNationsProject && state.step === 2 ? <EstimatePanel state={state} catalog={catalog} /> : null}
+          {!isFirstNationsProject && state.step === 3 ? <RefineStep state={state} setState={setState} /> : null}
+          {!isFirstNationsProject && state.step === 4 ? <DesignStep state={state} setState={setState} catalog={catalog} returnNotice={returnNotice} onContinue={() => goToStep(5)} /> : null}
+          {!isFirstNationsProject && state.step === 5 ? <FundingStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} /> : null}
+          {!isFirstNationsProject && state.step === 6 ? <ScaleReadinessStep state={state} catalog={catalog} /> : null}
+          {!isFirstNationsProject && state.step === 7 ? <OpportunityReport state={state} onBeginReview={() => goToStep(8)} onEditProject={() => goToStep(1)} onPrevious={() => goToStep(6)} onReset={resetPlanner} catalog={catalog} corridors={fundingCorridors} /> : null}
+          {!isFirstNationsProject && state.step === 8 ? <ProjectReviewStep state={state} setState={setState} catalog={catalog} corridors={fundingCorridors} onViewReport={() => goToStep(7, "planner-opportunity-report")} onEditProject={() => goToStep(1)} onEditReadiness={() => goToStep(3)} /> : null}
+
+        </FirstNationsPresentation>
         {state.step < (isFirstNationsProject ? 6 : 7) ? <div className="planner-screen-only mt-20 flex flex-col-reverse gap-4 border-t border-black/16 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-5">
             <button type="button" onClick={() => goToStep(state.step - 1)} disabled={state.step === 0} className="inline-flex min-h-12 items-center gap-3 border border-black/30 bg-white/35 px-5 text-[9px] font-semibold uppercase tracking-[0.16em] transition-colors hover:border-black hover:bg-white disabled:cursor-not-allowed disabled:opacity-30"><ArrowLeft aria-hidden="true" className="size-4" /> Previous</button>
             <button type="button" onClick={resetPlanner} className="inline-flex min-h-12 items-center gap-2 text-[9px] font-semibold uppercase tracking-[0.15em] text-black/42 hover:text-black"><RotateCcw aria-hidden="true" className="size-3.5" /> Start again</button>
           </div>
-          <div><button type="button" onClick={() => goToStep(state.step + 1)} disabled={!canContinue} className="inline-flex min-h-12 min-w-60 items-center justify-between gap-8 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-black/78 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-black/25">{bottomActionLabel}<ArrowRight aria-hidden="true" className="size-4" /></button>{!canContinue ? <p className="mt-3 max-w-xs text-xs leading-5 text-black/45">{state.step === 0 ? (state.audience === "first-nations" ? "Add the community, location and approximate housing requirement to continue." : "Add the project name, location and approximate number of homes to continue.") : "Add at least one home model to continue."}</p> : null}</div>
+          <div><button type="button" onClick={() => goToStep(state.step + 1)} disabled={!canContinue} className="inline-flex min-h-12 min-w-60 items-center justify-between gap-8 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-white transition-colors hover:bg-black/78 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-black/25">{bottomActionLabel}<ArrowRight aria-hidden="true" className="size-4" /></button>{designBlocked ? <a href="#planner-design-requirements" className="mt-3 block text-sm underline">Review outstanding designs</a> : !canContinue ? <p className="mt-3 max-w-xs text-xs leading-5 text-black/45">{state.step === 0 ? (state.audience === "first-nations" ? "Add the community, location and approximate housing requirement to continue." : "Add the project name, location and approximate number of homes to continue.") : "Add at least one home model to continue."}</p> : null}</div>
         </div> : null}
       </div>
     </section>

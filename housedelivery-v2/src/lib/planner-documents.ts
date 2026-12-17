@@ -193,7 +193,7 @@ export function createPlannerLouDraft(
       "Review subsequent project-development information with House Delivery.",
     ],
     paidDesignDevelopmentClause:
-      "Project-specific visualization, virtual walkthrough, drafting, engineering or factory design-development services may involve additional fees. Any such fee will be disclosed separately. No chargeable Design Development work will commence without separate written authorization.",
+      "Project-specific visualization, drafting, engineering or factory design-development services may involve additional fees. Any such fee will be disclosed separately. No chargeable Design Development work will commence without separate written authorization.",
     finalPricingClause:
       "Planner information is preliminary and completed Look Books establish design direction only. Factory design and specification development may be required before House Delivery can develop refined or final project pricing. This Letter of Understanding does not establish final project pricing, a final quotation, a purchase agreement, a construction contract, financing approval, permit approval or factory production authorization.",
   };

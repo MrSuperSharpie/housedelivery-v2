@@ -317,6 +317,8 @@ test("First Nations saved Look Books keep document actions and return to the pro
   );
 
   assert.match(markup, /Your Project Look Book is ready/);
+  assert.doesNotMatch(markup, /walkthrough/i);
+  assert.match(markup, /Specification Development/);
   assert.match(markup, /Download PDF/);
   assert.match(markup, /Download My Look Book/);
   assert.ok(markup.includes(`href="${returnHref}"`));

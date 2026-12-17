@@ -81,7 +81,7 @@ export function FirstNationsModelGallery({
           <motion.article
             key={model.name}
             initial={
-              shouldReduceMotion ? false : { opacity: 0, y: 32, scale: 0.985 }
+              shouldReduceMotion ? false : { opacity: 0.94, y: 0, scale: 1 }
             }
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
             viewport={revealViewport}
@@ -95,24 +95,23 @@ export function FirstNationsModelGallery({
             <button
               type="button"
               aria-haspopup="dialog"
-              aria-label={`View ${model.name} in full color`}
               onClick={(event) => openLightbox(model, event.currentTarget)}
               className="group block w-full cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
               <span className="relative block aspect-[16/10] overflow-hidden border border-white/10 bg-white/[0.035]">
                 <Image
                   src={model.src}
-                  alt={model.alt}
+                  alt=""
                   fill
-                  quality={100}
-                  unoptimized={true}
-                  sizes="(min-width: 1280px) 33vw, (min-width: 1024px) 50vw, 100vw"
+                  quality={90}
+                  sizes="(min-width: 1280px) 33vw, (min-width: 1024px) 50vw, 50vw"
                   className="object-cover grayscale transition-all duration-500 group-hover:scale-[1.02] group-hover:grayscale-0 group-focus-visible:grayscale-0"
                 />
               </span>
-              <span className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-[8px] uppercase tracking-[0.18em] text-white/35 sm:text-[9px]">
+              <span className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3 text-xs uppercase tracking-[0.1em] text-white/70">
                 <span>{model.number} / 13</span>
-                <span className="text-right text-white/55">{model.name}</span>
+                <span className="text-right text-white/70">{model.name}</span>
+                <span className="sr-only">View in full colour</span>
               </span>
             </button>
           </motion.article>
