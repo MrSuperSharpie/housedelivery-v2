@@ -321,6 +321,7 @@ export type PlannerProjectContact = {
   lastName: string;
   email: string;
   phone: string;
+  position?: string;
 };
 
 export type PlannerAuthorizedRepresentative = {
@@ -336,6 +337,8 @@ export type PlannerState = {
   projectId: string;
   audience: PlannerAudience;
   step: number;
+  furthestStep?: number;
+  reviewNotes?: string;
   community: string;
   location: string;
   approximateHomes: string;
@@ -567,6 +570,7 @@ function normalizePlannerContact(value: unknown): PlannerProjectContact {
     lastName: readContactValue("lastName"),
     email: readContactValue("email"),
     phone: readContactValue("phone"),
+    ...(readContactValue("position") ? { position: readContactValue("position").slice(0, 100) } : {}),
   };
 }
 
@@ -821,6 +825,10 @@ export function migratePlannerState(value: unknown): PlannerState | undefined {
       candidate.readiness,
       communityWorkforceCapacity,
     ),
+    furthestStep: Number.isInteger(candidate.furthestStep)
+      ? Math.min(Math.max(candidate.furthestStep ?? 0, 0), candidate.audience === "first-nations" ? 7 : 8)
+      : undefined,
+    reviewNotes: typeof candidate.reviewNotes === "string" ? candidate.reviewNotes : "",
     contact: normalizePlannerContact(candidate.contact),
     authorizedRepresentative: {
       name:
@@ -1684,6 +1692,7 @@ export function formatProjectReviewContext(
 
   return [
     "HOUSE DELIVERY PLANNER PROJECT REVIEW",
+    ...(state.contact.position ? [`Contact position: ${state.contact.position}`] : []),
     `Project ID: ${state.projectId || "Pending"}`,
     `Opportunity Report: ${state.opportunityReportReference || "Reference pending"}`,
     ...(state.audience === "first-nations"

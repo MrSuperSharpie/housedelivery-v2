@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { FirstNationsExteriorDirectionCard } from "@/components/first-nations-exterior-direction-card";
 import { PlannerTierComparison } from "@/components/planner-tier-comparison";
@@ -2986,7 +2986,7 @@ function OpportunityReport({
             onClick={onEditProject}
             className="inline-flex min-h-14 items-center justify-between gap-8 border border-black/18 px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-black/58 transition-colors hover:border-black hover:text-black"
           >
-            View / Edit My Project <ArrowRight aria-hidden="true" className="size-4" />
+            Edit home selections <ArrowRight aria-hidden="true" className="size-4" />
           </button>
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-black/14 pt-5">
@@ -3178,19 +3178,6 @@ function ProjectReviewStep({
     }));
   }
 
-  function updateAuthorizedRepresentative(
-    key: keyof PlannerState["authorizedRepresentative"],
-    value: string,
-  ) {
-    setState((current) => ({
-      ...current,
-      authorizedRepresentative: {
-        ...current.authorizedRepresentative,
-        [key]: value,
-      } as PlannerState["authorizedRepresentative"],
-    }));
-  }
-
   async function submitProjectReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submissionInFlight.current) return;
@@ -3217,12 +3204,10 @@ function ProjectReviewStep({
           lastName: readValue("lastName"),
           email: readValue("email"),
           phone: readValue("phone"),
+          position: readValue("position"),
         },
-        authorizedRepresentative: {
-          name: readValue("authorizedRepresentativeName"),
-          title: readValue("authorizedRepresentativeTitle"),
-          councilAuthorizationStatus: (readValue("councilAuthorizationStatus") || "to-confirm") as PlannerState["authorizedRepresentative"]["councilAuthorizationStatus"],
-        },
+        // A review contact does not confer authority to sign on behalf of a Nation.
+        authorizedRepresentative: createDefaultPlannerState(state.audience).authorizedRepresentative,
         submittedAt,
       };
       if (isFirstNations && !state.submissionId) {
@@ -3418,7 +3403,7 @@ function ProjectReviewStep({
         </section>
       </div>
 
-      <div className="mt-14 border-y border-black/18 py-9 sm:py-12">
+      <div id="planner-review-contact" tabIndex={-1} className="scroll-mt-56 mt-14 border-y border-black/18 py-9 sm:py-12">
         {submitted ? (
           <>
             <div role="status" className="max-w-3xl">
@@ -3436,27 +3421,27 @@ function ProjectReviewStep({
         ) : (
           <form onSubmit={submitProjectReview} className="grid gap-x-6 gap-y-8 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/42">Project review contact</p>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-black/52">{isFirstNations
-                ? "Add the contact for this review. Your project record and any completed Look Books will be sent with the request."
-                : "Add the contact for this review. House Delivery receives a summary of your selections. Look Book files stay in this browser, where you can save them as PDFs."}</p>
+              <h3 className="text-2xl font-medium tracking-tight">Who should we contact about this project?</h3>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-black/75">
+                We need a name and email address to follow up. {isFirstNations
+                  ? "Your project and completed Look Books will be sent to House Delivery for a non-binding review."
+                  : "House Delivery receives a summary of your selections. Look Books stay in this browser, where you can save them as PDFs."}
+              </p>
             </div>
-            <label className="form-field"><span>First name</span><input name="firstName" autoComplete="given-name" required value={state.contact.firstName} onChange={(event) => updateContact("firstName", event.target.value)} /></label>
-            <label className="form-field"><span>Last name</span><input name="lastName" autoComplete="family-name" required value={state.contact.lastName} onChange={(event) => updateContact("lastName", event.target.value)} /></label>
-            <label className="form-field"><span>Email address</span><input type="email" name="email" autoComplete="email" required value={state.contact.email} onChange={(event) => updateContact("email", event.target.value)} /></label>
-            <label className="form-field"><span>Phone</span><input type="tel" name="phone" autoComplete="tel" value={state.contact.phone} onChange={(event) => updateContact("phone", event.target.value)} /></label>
-            {state.audience === "first-nations" ? (
-              <>
-                <div className="sm:col-span-2 border-t border-black/16 pt-7">
-                  <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-black/42">Authorized project representative</p>
-                  <p className="mt-3 max-w-2xl text-xs leading-5 text-black/50">Record the Nation&apos;s appropriate project representative. This does not assume that only a Chief may review or accept a future LOU.</p>
-                </div>
-                <label className="form-field"><span>Representative name</span><input name="authorizedRepresentativeName" required value={state.authorizedRepresentative.name} onChange={(event) => updateAuthorizedRepresentative("name", event.target.value)} /></label>
-                <label className="form-field"><span>Representative title / role</span><input name="authorizedRepresentativeTitle" required value={state.authorizedRepresentative.title} onChange={(event) => updateAuthorizedRepresentative("title", event.target.value)} /></label>
-                <label className="form-field sm:col-span-2"><span>Council / BCR authorization</span><select name="councilAuthorizationStatus" value={state.authorizedRepresentative.councilAuthorizationStatus} onChange={(event) => updateAuthorizedRepresentative("councilAuthorizationStatus", event.target.value)} className={selectClassName}><option value="to-confirm">To confirm</option><option value="required">Required</option><option value="not-required">Not required</option></select></label>
-              </>
-            ) : null}
-            <label className="form-field sm:col-span-2"><span>Anything else for this review?</span><textarea name="reviewNotes" rows={3} placeholder="Optional final context for the House Delivery team" /></label>
+            <label className="form-field"><span>First name (required)</span><input name="firstName" autoComplete="given-name" required value={state.contact.firstName} onChange={(event) => updateContact("firstName", event.target.value)} /></label>
+            <label className="form-field"><span>Last name (required)</span><input name="lastName" autoComplete="family-name" required value={state.contact.lastName} onChange={(event) => updateContact("lastName", event.target.value)} /></label>
+            <label className="form-field"><span>Email address (required)</span><input type="email" name="email" autoComplete="email" required value={state.contact.email} onChange={(event) => updateContact("email", event.target.value)} /></label>
+            <label className="form-field"><span>Phone (optional)</span><input type="tel" name="phone" autoComplete="tel" value={state.contact.phone} onChange={(event) => updateContact("phone", event.target.value)} /></label>
+            <label className="form-field sm:col-span-2">
+              <span>Position or title (optional)</span>
+              <input name="position" autoComplete="organization-title" maxLength={100} value={state.contact.position ?? ""} onChange={(event) => updateContact("position", event.target.value)} />
+            </label>
+            <label className="form-field sm:col-span-2"><span>Anything else for this review? (optional)</span>
+              <textarea name="reviewNotes" rows={3} value={state.reviewNotes ?? ""} onChange={(event) => {
+                const reviewNotes = event.target.value;
+                setState((current) => ({ ...current, reviewNotes }));
+              }} />
+            </label>
             <label className="hidden" aria-hidden="true"><span>Company</span><input name="company" tabIndex={-1} autoComplete="off" /></label>
             <div className="sm:col-span-2">
               <button type="submit" disabled={submitting} aria-busy={submitting} className="inline-flex min-h-16 w-full items-center justify-between gap-8 bg-black px-6 text-left text-[10px] font-semibold uppercase tracking-[0.17em] text-white transition-colors hover:bg-black/78 disabled:cursor-wait disabled:opacity-60">
@@ -3473,7 +3458,7 @@ function ProjectReviewStep({
 
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
         <button type="button" onClick={onViewReport} className="inline-flex min-h-12 items-center justify-between gap-7 border border-black/24 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em]">View Opportunity Report <ArrowLeft aria-hidden="true" className="size-4" /></button>
-        <button type="button" onClick={onEditProject} className="inline-flex min-h-12 items-center justify-between gap-7 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/48 hover:text-black">View / Edit My Project <ArrowRight aria-hidden="true" className="size-4" /></button>
+        <button type="button" onClick={onEditProject} className="inline-flex min-h-12 items-center justify-between gap-7 px-5 text-left text-[9px] font-semibold uppercase tracking-[0.16em] text-black/48 hover:text-black">Edit home selections <ArrowRight aria-hidden="true" className="size-4" /></button>
       </div>
       <span className="sr-only">{completedDesigns.length} completed {completedDesigns.length === 1 ? "design group" : "design groups"} summarized in project review.</span>
     </div>
@@ -3584,17 +3569,27 @@ export function FirstNationsProjectPlanner({
 
   const projectSummary = getPortfolioSummary(state.portfolio, catalog);
 
-  const canContinue = useMemo(() => {
-    if (state.step === 0) return Boolean(state.community.trim() && state.location.trim() && Number(state.approximateHomes) > 0);
-    if (state.step === 1) return state.portfolio.length > 0;
-    return true;
-  }, [state]);
+  const reviewStep = steps.length - 1;
+  const hasProjectDetails = Boolean(
+    state.community.trim() && state.location.trim() && Number(state.approximateHomes) > 0,
+  );
+  // Older drafts stored only the current step. A report and contact identify a return from review.
+  const legacyProgress = state.opportunityReportReference
+    ? (state.contact.email || state.reviewStatus === "submitted" ? reviewStep : reviewStep - 1)
+    : 0;
+  const furthestStep = Math.max(state.step, state.furthestStep ?? legacyProgress);
+  const lastAvailableStep = !hasProjectDetails ? 0
+    : !state.portfolio.length ? Math.min(furthestStep, 1) : furthestStep;
+  const canContinue = hasProjectDetails && (state.step === 0 || state.portfolio.length > 0);
+  const atReview = state.step === reviewStep;
+  const returningToReview = !atReview && lastAvailableStep === reviewStep;
 
   function goToStep(step: number, focusTargetId?: string) {
     setState((current) => {
       const nextState = {
         ...current,
-        step: Math.min(Math.max(step, 0), steps.length - 1),
+        step: Math.min(Math.max(step, 0), reviewStep),
+        furthestStep: Math.max(furthestStep, Math.min(step, reviewStep)),
       };
       return preparePlannerStateForStep(nextState);
     });
@@ -3608,7 +3603,16 @@ export function FirstNationsProjectPlanner({
   }
 
   const isFirstNationsProject = state.audience === "first-nations";
-  const stickyNextStep = state.step < steps.length - 1 ? state.step + 1 : 1;
+  function handleStickyAction() {
+    if (atReview) {
+      const contact = document.getElementById("planner-review-contact");
+      contact?.focus({ preventScroll: true });
+      contact?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    goToStep(returningToReview ? reviewStep : state.step + 1);
+  }
+
   const stickyActionLabel = isFirstNationsProject
     ? [
         "Continue to Choose Homes",
@@ -3618,7 +3622,7 @@ export function FirstNationsProjectPlanner({
         "Continue to Review",
         "Create Opportunity Report",
         "Continue to Project Review",
-        "View / Edit Project Homes",
+        state.reviewStatus === "submitted" ? "View review confirmation" : "Go to review contact",
       ][state.step]
     : [
         "Continue to Choose Homes",
@@ -3629,7 +3633,7 @@ export function FirstNationsProjectPlanner({
         "Continue to Readiness",
         "Create Opportunity Report",
         "Continue to Project Review",
-        "View / Edit Project Homes",
+        state.reviewStatus === "submitted" ? "View review confirmation" : "Go to review contact",
       ][state.step];
   const bottomActionLabel = isFirstNationsProject
     ? [
@@ -3662,7 +3666,7 @@ export function FirstNationsProjectPlanner({
       <div className="planner-screen-only border-y border-black/14 bg-[#e5e1d7] px-5 sm:px-8 lg:px-12">
         <div className="mx-auto flex max-w-[1504px] items-center gap-2 overflow-x-auto py-4" aria-label="Planner progress">
           {steps.map((step, index) => (
-            <button key={step.label} type="button" onClick={() => index <= state.step ? goToStep(index) : undefined} disabled={index > state.step} aria-current={index === state.step ? "step" : undefined} className={cn("flex min-w-max items-center gap-3 border px-4 py-3 text-left transition-colors", index === state.step ? "border-black bg-black text-white" : index < state.step ? unselectedControlClassName : "cursor-not-allowed border-black/10 text-black/25")}>
+            <button key={step.label} type="button" onClick={() => goToStep(index)} disabled={index > lastAvailableStep} aria-current={index === state.step ? "step" : undefined} className={cn("flex min-w-max items-center gap-3 border px-4 py-3 text-left transition-colors", index === state.step ? "border-black bg-black text-white" : index <= lastAvailableStep ? unselectedControlClassName : "cursor-not-allowed border-black/10 text-black/25")}>
               <span className="font-mono text-[8px]">{String(index + 1).padStart(2, "0")}</span><span className="text-[9px] font-semibold uppercase tracking-[0.14em]">{step.label}</span>
             </button>
           ))}
@@ -3681,12 +3685,12 @@ export function FirstNationsProjectPlanner({
           </div>
           <button
             type="button"
-            onClick={() => goToStep(stickyNextStep)}
+            onClick={handleStickyAction}
             disabled={!canContinue}
             data-continue-project
             className="inline-flex min-h-12 shrink-0 items-center justify-between gap-5 bg-black px-5 text-left text-[9px] font-semibold uppercase tracking-[0.15em] text-white transition-colors hover:bg-black/78 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black disabled:cursor-not-allowed disabled:bg-black/25"
           >
-            {stickyActionLabel} <ArrowRight aria-hidden="true" className="size-3.5" />
+            {returningToReview ? "Return to Project Review" : stickyActionLabel} <ArrowRight aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       </div>

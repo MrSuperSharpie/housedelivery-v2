@@ -349,6 +349,7 @@ export function formatPlannerHandoffEmail(
     `Representative title: ${state.authorizedRepresentative.title || "To confirm"}`,
     `Council / BCR authorization: ${state.authorizedRepresentative.councilAuthorizationStatus.replaceAll("-", " ")}`,
     `Review contact: ${review.firstName} ${review.lastName}`,
+    ...(state.contact.position ? [`Contact position: ${singleLine(state.contact.position, 100)}`] : []),
     `Email: ${review.email}`,
     `Phone: ${review.phone || "Not provided"}`,
     `Location: ${state.location || "To confirm"}`,
