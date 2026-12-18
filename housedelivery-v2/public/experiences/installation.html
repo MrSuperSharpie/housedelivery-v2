@@ -1290,7 +1290,7 @@ const systems=[
  {label:'Panelized Timber',name:'Panelized timber',tag:'Timber panels',plant:'Panel plant',load:'timber wall panels, floor systems and roof assemblies',
   keys:{'lot-1':'lotPanel',wall:'wallPanel'}}
 ]
-let frameIndex=0
+let frameIndex=2
 const selectedFrame=()=>systems[frameIndex]
 const panelized=()=>frameIndex===2
 const assetOf=n=>assets[selectedFrame().keys[n]||n]
