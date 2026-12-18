@@ -32,6 +32,14 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/executive/index.html", destination: "/executive", permanent: true }];
   },
+  async rewrites() {
+    return [
+      {
+        source: "/experiences/installation",
+        destination: "/experiences/installation.html",
+      },
+    ];
+  },
   async headers() {
     return [
       {
