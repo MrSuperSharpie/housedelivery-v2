@@ -1,14 +1,32 @@
 import { Clock3 } from "lucide-react";
 
+import { EquipmentDetails } from "@/components/home-equipment";
+import { isEquipment } from "@/data/home-equipment";
 import type { HomeCoordinatedCategory as HomeCoordinatedCategoryData } from "@/data/home-configurator";
 
 type HomeCoordinatedCategoryProps = {
   category: HomeCoordinatedCategoryData;
+  brands: readonly string[];
 };
 
 export function HomeCoordinatedCategory({
   category,
+  brands,
 }: HomeCoordinatedCategoryProps) {
+  if (isEquipment(category.id)) {
+    return (
+      <article
+        id={`home-category-${category.id}`}
+        data-home-category={category.id}
+        data-category-kind="coordinated"
+        data-category-state="coordinated"
+        className="@container scroll-mt-40 border border-white/20 bg-white/[0.025] p-6 sm:p-8"
+      >
+        <EquipmentDetails category={category} brands={brands} studio />
+      </article>
+    );
+  }
+
   return (
     <article
       id={`home-category-${category.id}`}

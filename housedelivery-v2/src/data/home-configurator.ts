@@ -88,6 +88,8 @@ export type HomeConfiguratorDefinition = {
   homeId: string;
   homeName: string;
   residenceLabel: string;
+  /** Only public consumer brands approved for this home and finish collection. */
+  approvedApplianceBrands?: Partial<Record<HomeInclusionLevel, { kitchen?: string; laundry?: string }>>;
   architecturalImages: readonly InclusionImage[];
   categories: readonly HomeInclusionCategory[];
   lookBook: HomeLookBook;

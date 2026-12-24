@@ -2,10 +2,10 @@ import { Check, ChevronDown } from "lucide-react";
 import Image from "next/image";
 
 import { getCulturalDesignImage } from "@/data/first-nations-cultural-design";
+import { getStudioCoordinatedCategories } from "@/data/home-equipment";
 import {
   getHomeConfiguratorJourneyCategories,
   getHomeInclusionLevelLabel,
-  getProjectCoordinatedCategories,
   getSelectedInclusionOption,
   getSelectedFlooringOption,
   isCategoryComplete,
@@ -31,7 +31,7 @@ function HomeConfigurationEntries({
 >) {
   const visibleCategories = [
     ...getHomeConfiguratorJourneyCategories(definition),
-    ...getProjectCoordinatedCategories(definition),
+    ...getStudioCoordinatedCategories(definition),
   ].filter(
     (category) =>
       category.kind === "coordinated" ||
@@ -131,7 +131,7 @@ function HomeConfigurationEntries({
               />
             ) : (
               <span className="pt-0.5 font-mono text-[8px] tracking-[0.12em] text-black/58">
-                {category.kind === "coordinated" ? "CO" : category.number}
+                {category.number === "PC" ? "CO" : category.number}
               </span>
             )}
           </li>

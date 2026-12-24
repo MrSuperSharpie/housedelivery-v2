@@ -247,7 +247,7 @@ test("PDF source eagerly requests every board before hydration while online save
       assert.equal(boardTags.length, homeId === "salt-spring" ? 14 : 8);
       assert.equal(occurrenceCount(markup, designStudioImageNote), 2, `${homeId}: saved and printable books carry the shared note`);
       assert.ok(boardTags.every((tag) => tag.includes(`loading="${printMode ? "eager" : "lazy"}"`)));
-      assert.match(markup, new RegExp(`data-look-book-expected-pages="${homeId === "salt-spring" ? 19 : 13}"`));
+      assert.match(markup, new RegExp(`data-look-book-expected-pages="${homeId === "salt-spring" ? 20 : 14}"`));
       assert.equal(markup.includes('href="/#financial-corridors"'), !printMode);
     }
   }

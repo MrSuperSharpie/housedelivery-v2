@@ -8,6 +8,9 @@ import {
   DesignStudioImageNote,
   designStudioProjectConditions,
 } from "@/components/design-studio-image-note";
+import { HomeEquipmentPage } from "@/components/home-equipment";
+import { applianceBrandLines, isEquipment } from "@/data/home-equipment";
+import { getSavedDuplexTiers } from "@/data/duplex-home-pricing";
 import { HomeConfiguratorJourney } from "@/components/home-configurator-journey";
 import { LookBookCompletionActions } from "@/components/lookbook-completion-actions";
 import {
@@ -878,7 +881,7 @@ function CinematicSelectionPage({
     .map((item) =>
       context.definition.categories.find((category) => category.id === item.categoryId),
     )
-    .find((category) => category?.kind === "coordinated");
+    .find((category) => category?.kind === "coordinated" && !isEquipment(category.id));
   if (!hero) return null;
   const isDesignBoard =
     hero.image.fit === "contain" &&
@@ -1049,7 +1052,7 @@ function ArrivalPage({
   context: EditorialContext;
 }) {
   const selections = resolveSection(section, context);
-  const { lookBook } = context.definition;
+  const otherItems = context.definition.lookBook.projectCoordinatedItems?.filter(({ id }) => !isEquipment(id));
   return (
     <PageShell section={section}>
       <div className="look-book-arrival mt-10">
@@ -1070,7 +1073,7 @@ function ArrivalPage({
           ))}
         </div>
       </div>
-      {section.includeProjectCoordination && lookBook.projectCoordinatedItems?.length ? (
+      {section.includeProjectCoordination && otherItems?.length ? (
         <div data-look-book-project-coordinated className="look-book-carried-forward mt-10 border-t border-black/18 pt-5">
           <div className="grid gap-5 lg:grid-cols-[0.45fr_1.55fr] lg:gap-12">
             <div>
@@ -1082,7 +1085,7 @@ function ArrivalPage({
               </p>
             </div>
             <div className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
-              {lookBook.projectCoordinatedItems.map((item) => (
+              {otherItems.map((item) => (
                 <div key={item.id}>
                   <p className="text-[9px] font-semibold uppercase tracking-[0.14em] text-black/62">
                     {item.title}
@@ -1295,7 +1298,7 @@ export function HomeLookBook({
       tabIndex={-1}
       aria-labelledby="home-look-book-heading"
       data-look-book-ready="true"
-      data-look-book-expected-pages={selectionSections.length + 5 + (projectCulturalImage ? 1 : 0) + (personalizedBrief ? 1 : 0)}
+      data-look-book-expected-pages={selectionSections.length + 6 + (projectCulturalImage ? 1 : 0) + (personalizedBrief ? 1 : 0)}
       data-look-book-personalized="true"
       data-look-book-finish-level={finishLevel}
       data-review-status={configuration.reviewStatus}
@@ -1423,6 +1426,16 @@ export function HomeLookBook({
           </Fragment>
         ))}
       </div>
+
+      <HomeEquipmentPage
+        definition={definition}
+        brands={applianceBrandLines(
+          definition,
+          definition.homeId === "salt-spring"
+            ? getSavedDuplexTiers(definition, configuration, { a: "premium", b: "premium" })
+            : finishLevel,
+        )}
+      />
 
       <HouseDeliveryValueSection homeName={definition.residenceLabel} />
 

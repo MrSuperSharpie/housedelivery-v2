@@ -20,13 +20,13 @@ import { PersonalizedLookBookActions } from "@/components/personalized-lookbook-
 import { SavedLookBook } from "@/components/saved-lookbook";
 import { getInclusionPackage } from "@/data/inclusions";
 import { applyInteriorCollection, getInteriorCollection, representativeFinishCaption, type PersonalizedLookBookOffer } from "@/data/personalized-lookbook";
+import { applianceBrandLines, getStudioCoordinatedCategories } from "@/data/home-equipment";
 import {
   createDefaultHomeConfiguration,
   getDisplayedFlooringOption,
   getDisplayedInclusionOption,
   hasDesignBoardImages,
   getHomeConfiguratorJourneyCategories,
-  getProjectCoordinatedCategories,
   isCategoryComplete,
   isHomeInclusionLevel,
   type HomeConfiguration,
@@ -696,7 +696,7 @@ export function HomeConfigurator({
   const requiredCategories = getHomeConfiguratorJourneyCategories(definition);
   const displayedCategories = [
     ...requiredCategories,
-    ...getProjectCoordinatedCategories(definition),
+    ...getStudioCoordinatedCategories(definition),
   ];
   const completedCount = requiredCategories.filter((category) =>
     isCategoryComplete(category, configuration),
@@ -1412,6 +1412,7 @@ export function HomeConfigurator({
                   if (category.kind === "coordinated") {
                     return (
                       <HomeCoordinatedCategory
+                        brands={applianceBrandLines(definition, isDuplex ? duplexTiers : selectedTier)}
                         key={category.id}
                         category={category}
                       />
