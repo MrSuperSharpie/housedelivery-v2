@@ -12,6 +12,7 @@ import {
   type HomeInclusionLevel,
 } from "@/data/home-configurator";
 import { homeConfiguratorRegistrations } from "@/data/home-configurators";
+import { applianceBrandLines } from "@/data/home-equipment";
 import { getHomeTierDefinition } from "@/data/home-pricing";
 import { parseCompletedLookBook } from "@/lib/lookbook/domain";
 
@@ -39,7 +40,17 @@ function complete(definition: HomeConfiguratorDefinition, a: HomeInclusionLevel,
   return parsed.configuration;
 }
 
-function verify(markup: string, duplex: boolean) {
+function verify(markup: string, duplex: boolean, a: HomeInclusionLevel, b: HomeInclusionLevel) {
+  const brand = (tier: HomeInclusionLevel) => tier === "premium" ? "KitchenAid" : "THOR Kitchen";
+  const offers = duplex
+    ? [`Residence A · Kitchen brand · ${brand(a)}`, `Residence B · Kitchen brand · ${brand(b)}`]
+    : [`Kitchen brand · ${brand(a)}`];
+  const section = markup.split('data-equipment="appliances"')[1].split('data-equipment="hvac"')[0];
+  for (const offer of offers) assert.ok(section.includes(offer), offer);
+  assert.doesNotMatch(section, /Kitchen brand · To confirm|Laundry brand ·|Whirlpool/);
+  assert.equal(section.split("Kitchen brand · ").length - 1, offers.length);
+  assert.match(section, /supply your own/);
+  if (a === b) assert.ok(!section.includes(a === "premium" ? "THOR Kitchen" : "KitchenAid"));
   assert.equal(markup.split('data-equipment="appliances"').length, 2);
   assert.equal(markup.split('data-equipment="hvac"').length, 2);
   assert.ok(markup.includes(duplex ? "15 / Optional" : "09 / Optional"));
@@ -51,7 +62,7 @@ function verify(markup: string, duplex: boolean) {
     for (const label of ["Description", "Functionality", "Performance", "Warranty"]) {
       assert.ok(system.includes(`>${label}</dt>`));
     }
-    assert.doesNotMatch(system, /brand|manufacturer|model number|kitchen|laundry|<img/i);
+    assert.doesNotMatch(system, /brand|manufacturer|model number|kitchen|laundry|whirlpool|<img/i);
     assert.match(system, /To confirm/);
   }
 }
@@ -66,12 +77,14 @@ for (const { homeId, definition } of homeConfiguratorRegistrations) {
         const studio = renderToStaticMarkup(
           <HomeConfigurator definition={definition} inclusionTier={a} residenceBTier={b} />,
         );
-        verify(studio, duplex);
+        verify(studio, duplex, a, b);
+        // Compact and sticky summaries plus the full Studio chapter.
+        assert.equal(studio.split("Kitchen brand · ").length - 1, duplex ? 6 : 3);
         for (const printMode of [false, true]) {
           const markup = renderToStaticMarkup(
             <SavedLookBook definition={definition} configuration={configuration} printMode={printMode} />,
           );
-          verify(markup, duplex);
+          verify(markup, duplex, a, b);
           const expected = Number(markup.match(/data-look-book-expected-pages="(\d+)"/)?.[1]);
           assert.equal(expected, duplex ? 20 : 14);
           assert.equal(markup.split("data-look-book-print-page=").length - 1, expected);
@@ -97,8 +110,18 @@ test("approved kitchen and laundry brands follow each residence and never enter 
     renderToStaticMarkup(<HomeConfigurator definition={definition} inclusionTier="signature" residenceBTier="premium" />),
     renderToStaticMarkup(<SavedLookBook definition={definition} configuration={configuration} printMode />),
   ]) {
-    assert.match(markup, /Residence A · Kitchen brand · Example Three.*Laundry brand · To confirm/);
+    assert.match(markup, /Residence A · Kitchen brand · Example Three.*Laundry optional/);
     assert.match(markup, /Residence B · Kitchen brand · Example One.*Laundry brand · Example Two/);
     assert.doesNotMatch(markup.split('data-equipment="hvac"')[1].split("Before final pricing")[0], /Example (One|Two|Three)/);
   }
+});
+
+test("Essential has a Whirlpool kitchen offer without inventing an Essential finish selection", () => {
+  const definition = homeConfiguratorRegistrations.find(({ homeId }) => homeId === "mayne")?.definition;
+  assert.ok(definition);
+  assert.deepEqual(applianceBrandLines(definition, "essential"), ["Kitchen brand · Whirlpool / Laundry optional"]);
+  assert.doesNotMatch(applianceBrandLines(definition).join(" "), /Whirlpool|KitchenAid|THOR Kitchen/);
+  assert.equal(applianceBrandLines({ ...definition, approvedApplianceBrands: {
+    premium: { laundry: "Example Laundry" },
+  } }, "premium")[0], "Kitchen brand · KitchenAid / Laundry brand · Example Laundry");
 });

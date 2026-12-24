@@ -40,7 +40,7 @@ export function getEquipmentCategories(definition: HomeConfiguratorDefinition): 
       title: "Appliances",
       shortTitle: "Appliances",
       coordinatedMessage: "Optional",
-      description: "Choose a kitchen suite or supply your own appliances. The suite covers a refrigerator, range or cooktop and oven, hood and dishwasher. A washer and dryer are a separate choice.",
+      description: "Choose the kitchen suite below or supply your own appliances. The suite includes a refrigerator, range or cooktop and oven, hood and dishwasher. Choose a washer and dryer separately.",
     },
     {
       kind: "coordinated",
@@ -61,13 +61,26 @@ export function getStudioCoordinatedCategories(definition: HomeConfiguratorDefin
   ];
 }
 
+// Kitchen offers only. The finish catalogue controls which collections a home
+// supports. An offer is never an order, a laundry selection or a supply decision.
+export const kitchenSuiteBrands = {
+  essential: "Whirlpool",
+  premium: "KitchenAid",
+  signature: "THOR Kitchen",
+} as const satisfies Record<HomeInclusionLevel | "essential", string>;
+
+type EquipmentLevel = keyof typeof kitchenSuiteBrands;
+
 export function applianceBrandLines(
   definition: HomeConfiguratorDefinition,
-  tier?: HomeInclusionLevel | DuplexTiers,
+  tier?: EquipmentLevel | DuplexTiers,
 ) {
-  const describe = (level?: HomeInclusionLevel) => {
-    const brands = level && definition.approvedApplianceBrands?.[level];
-    return `Kitchen brand · ${brands?.kitchen || "To confirm"} / Laundry brand · ${brands?.laundry || "To confirm"}`;
+  const describe = (level?: EquipmentLevel) => {
+    if (!level) return "Choose a finish collection to see the optional kitchen suite.";
+    const brands = level === "essential" ? undefined : definition.approvedApplianceBrands?.[level];
+    const kitchen = brands?.kitchen?.trim() || kitchenSuiteBrands[level];
+    const laundry = brands?.laundry?.trim();
+    return `Kitchen brand · ${kitchen} / ${laundry ? "Laundry brand · " + laundry : "Laundry optional"}`;
   };
   if (typeof tier === "object") {
     return [`Residence A · ${describe(tier.a)}`, `Residence B · ${describe(tier.b)}`];

@@ -19,15 +19,17 @@ type HomeConfigurationSummaryProps = {
   definition: HomeConfiguratorDefinition;
   configuration: HomeConfiguration;
   directSourceImages?: boolean;
+  applianceOffers?: readonly string[];
 };
 
 function HomeConfigurationEntries({
   definition,
   configuration,
   directSourceImages,
+  applianceOffers,
 }: Pick<
   HomeConfigurationSummaryProps,
-  "definition" | "configuration" | "directSourceImages"
+  "definition" | "configuration" | "directSourceImages" | "applianceOffers"
 >) {
   const visibleCategories = [
     ...getHomeConfiguratorJourneyCategories(definition),
@@ -119,6 +121,9 @@ function HomeConfigurationEntries({
               ) : (
                 <p className="mt-1 text-[10px] leading-4 text-black/58">
                   {category.coordinatedMessage}
+                  {category.id === "appliances" && applianceOffers?.map((line) => (
+                    <span className="block" key={line}>{line}</span>
+                  ))}
                 </p>
               )}
             </div>
@@ -146,6 +151,7 @@ export function HomeConfigurationSummary({
   definition,
   configuration,
   directSourceImages = false,
+  applianceOffers,
 }: HomeConfigurationSummaryProps) {
   const requiredCategories = getHomeConfiguratorJourneyCategories(definition);
   const completeCount = requiredCategories.filter((category) =>
@@ -197,6 +203,7 @@ export function HomeConfigurationSummary({
             {definition.residenceLabel} · Visual brief in progress
           </p>
           <HomeConfigurationEntries
+            applianceOffers={applianceOffers}
             definition={definition}
             configuration={configuration}
             directSourceImages={directSourceImages}
@@ -251,6 +258,7 @@ export function HomeConfigurationSummary({
         {definition.residenceLabel}
       </p>
       <HomeConfigurationEntries
+        applianceOffers={applianceOffers}
         definition={definition}
         configuration={configuration}
         directSourceImages={directSourceImages}

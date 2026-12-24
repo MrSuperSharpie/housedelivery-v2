@@ -443,6 +443,7 @@ export function HomeConfigurator({
   const availableTiers = [...new Set(personalizedOffer?.presets.map((preset) => preset.tier))];
   const isDuplex = originalDefinition.homeId === "salt-spring";
   const [duplexTiers, setDuplexTiers] = useState<DuplexTiers>({ a: inclusionTier ?? "premium", b: residenceBTier });
+  const applianceOffers = applianceBrandLines(originalDefinition, isDuplex ? duplexTiers : selectedTier);
   const definition = useMemo(
     () => isDuplex ? getDuplexTierDefinition(originalDefinition, duplexTiers, plannerTier) : selectedTier ? getHomeTierDefinition(originalDefinition, selectedTier) : originalDefinition,
     [originalDefinition, selectedTier, isDuplex, duplexTiers, plannerTier],
@@ -1400,6 +1401,7 @@ export function HomeConfigurator({
             <div className="min-w-0">
               <div className="sticky top-[4.75rem] z-30 xl:hidden">
                 <HomeConfigurationSummary
+                  applianceOffers={applianceOffers}
                   variant="compact"
                   definition={definition}
                   configuration={configuration}
@@ -1412,7 +1414,7 @@ export function HomeConfigurator({
                   if (category.kind === "coordinated") {
                     return (
                       <HomeCoordinatedCategory
-                        brands={applianceBrandLines(definition, isDuplex ? duplexTiers : selectedTier)}
+                        brands={applianceOffers}
                         key={category.id}
                         category={category}
                       />
@@ -1514,6 +1516,7 @@ export function HomeConfigurator({
 
             <div className="hidden xl:sticky xl:top-24 xl:block">
               <HomeConfigurationSummary
+                applianceOffers={applianceOffers}
                 variant="sticky"
                 definition={definition}
                 configuration={configuration}
